@@ -1,4 +1,4 @@
-﻿# Compiled Go binaries
+# Compiled Go binaries
 *.exe
 *.dll
 *.so
@@ -27,6 +27,8 @@ Thumbs.db
 
 # Local Environment Variables
 .env
+.env.*
+!.env.example
 
 # IDE / Editor files
 .idea/

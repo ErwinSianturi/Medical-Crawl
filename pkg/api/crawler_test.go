@@ -6,11 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"maps-scraper/pkg/api"
+	"maps-scraper/pkg/config"
 	"maps-scraper/pkg/crawler"
 	"maps-scraper/pkg/model"
 )
@@ -670,6 +672,390 @@ func TestAPI_DeleteRunCascadesToArticles(t *testing.T) {
 	// Clean up test run 2
 	_, _ = ctrl.DeleteRun(run2.ID)
 }
+
+func TestAPI_ConfigEndpoints(t *testing.T) {
+	ts, tempDir := setupMedicalServer(t)
+	defer ts.Close()
+	defer os.RemoveAll(tempDir)
+
+	// 1. Test GET /api/config
+	resp, err := http.Get(ts.URL + "/api/config")
+	if err != nil {
+		t.Fatalf("failed to GET /api/config: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK from GET /api/config, got %d", resp.StatusCode)
+	}
+
+	var cfg map[string]interface{}
+	if err := json.NewDecoder(resp.Body).Decode(&cfg); err != nil {
+		t.Fatalf("failed to decode config json: %v", err)
+	}
+
+	if _, ok := cfg["crawler_workers"]; !ok {
+		t.Errorf("expected crawler_workers field in config response")
+	}
+
+	// 2. Test POST /api/config with dynamic updates
+	updatePayload := map[string]interface{}{
+		"crawler_workers":          5,
+		"crawler_default_limit":   30,
+		"crawler_timeout_seconds": 90,
+		"paraphrase_enabled":         true,
+		"paraphrase_model":        "glm-5.3-flash",
+		"cron_daily_hour":         2,
+		"cron_daily_minute":       30,
+	}
+	body, _ := json.Marshal(updatePayload)
+
+	postResp, err := http.Post(ts.URL+"/api/config", "application/json", bytes.NewBuffer(body))
+	if err != nil {
+		t.Fatalf("failed to POST /api/config: %v", err)
+	}
+	defer postResp.Body.Close()
+
+	if postResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK from POST /api/config, got %d", postResp.StatusCode)
+	}
+
+	var postResult map[string]interface{}
+	if err := json.NewDecoder(postResp.Body).Decode(&postResult); err != nil {
+		t.Fatalf("failed to decode post result JSON: %v", err)
+	}
+
+	if postResult["status"] != "success" {
+		t.Errorf("expected status 'success', got %v", postResult["status"])
+	}
+}
+
+func TestSystemSettingsComprehensiveRuntimeAudit(t *testing.T) {
+	ts, tempDir := setupMedicalServer(t)
+	defer ts.Close()
+	defer os.RemoveAll(tempDir)
+
+	origCwd, _ := os.Getwd()
+	_ = os.Chdir(tempDir)
+	defer func() { _ = os.Chdir(origCwd) }()
+
+	config.ResetDotEnvOnce()
+
+	// 1. Initial State Verification (GET /api/config)
+	t.Run("1_InitialConfigState", func(t *testing.T) {
+		resp, err := http.Get(ts.URL + "/api/config")
+		if err != nil {
+			t.Fatalf("GET /api/config failed: %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d", resp.StatusCode)
+		}
+
+		var initialCfg config.AppConfig
+		if err := json.NewDecoder(resp.Body).Decode(&initialCfg); err != nil {
+			t.Fatalf("failed to decode initial config: %v", err)
+		}
+
+		if initialCfg.CrawlerWorkers <= 0 {
+			t.Errorf("expected CrawlerWorkers > 0, got %d", initialCfg.CrawlerWorkers)
+		}
+		if initialCfg.CrawlerDefaultLimit <= 0 {
+			t.Errorf("expected CrawlerDefaultLimit > 0, got %d", initialCfg.CrawlerDefaultLimit)
+		}
+		if initialCfg.DedupSimilarityThreshold <= 0 {
+			t.Errorf("expected DedupSimilarityThreshold > 0, got %f", initialCfg.DedupSimilarityThreshold)
+		}
+	})
+
+	// 2. Modify All 16 Configs (POST /api/config)
+	t.Run("2_ModifyAndSaveAllSettings", func(t *testing.T) {
+		newPort := 8899
+		newHost := "127.0.0.1"
+		newWorkers := 7
+		newLimit := 45
+		newTimeout := 120
+		newDedup := 0.92
+		newParaEnabled := true
+
+
+		newParaTestLimit := 10
+		newParaTimeout := 90
+		newCronHour := 3
+		newCronMin := 45
+		newCronArticles := 150
+		newOutputDir := filepath.Join(tempDir, "custom_output")
+
+		payload := map[string]interface{}{
+			"server_port":                newPort,
+			"server_host":                newHost,
+			"crawler_workers":           newWorkers,
+			"crawler_default_limit":      newLimit,
+			"crawler_timeout_seconds":    newTimeout,
+			"dedup_threshold":            newDedup,
+			"paraphrase_enabled":         newParaEnabled,
+
+			"paraphrase_test_limit":      newParaTestLimit,
+			"paraphrase_timeout_seconds": newParaTimeout,
+			"cron_daily_hour":            newCronHour,
+			"cron_daily_minute":          newCronMin,
+			"cron_articles_per_source":   newCronArticles,
+			"output_dir":                 newOutputDir,
+		}
+
+		body, _ := json.Marshal(payload)
+		postResp, err := http.Post(ts.URL+"/api/config", "application/json", bytes.NewBuffer(body))
+		if err != nil {
+			t.Fatalf("POST /api/config failed: %v", err)
+		}
+		defer postResp.Body.Close()
+
+		if postResp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK from POST /api/config, got %d", postResp.StatusCode)
+		}
+
+		var postResult struct {
+			Status  string           `json:"status"`
+			Message string           `json:"message"`
+			Config  config.AppConfig `json:"config"`
+		}
+		if err := json.NewDecoder(postResp.Body).Decode(&postResult); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+
+		if postResult.Status != "success" {
+			t.Errorf("expected status success, got %s", postResult.Status)
+		}
+
+		if postResult.Config.Port != newPort {
+			t.Errorf("Port mismatch: expected %d, got %d", newPort, postResult.Config.Port)
+		}
+		if postResult.Config.Host != newHost {
+			t.Errorf("Host mismatch: expected %s, got %s", newHost, postResult.Config.Host)
+		}
+		if postResult.Config.CrawlerWorkers != newWorkers {
+			t.Errorf("CrawlerWorkers mismatch: expected %d, got %d", newWorkers, postResult.Config.CrawlerWorkers)
+		}
+		if postResult.Config.CrawlerDefaultLimit != newLimit {
+			t.Errorf("CrawlerDefaultLimit mismatch: expected %d, got %d", newLimit, postResult.Config.CrawlerDefaultLimit)
+		}
+		if postResult.Config.CrawlerTimeoutSeconds != newTimeout {
+			t.Errorf("CrawlerTimeoutSeconds mismatch: expected %d, got %d", newTimeout, postResult.Config.CrawlerTimeoutSeconds)
+		}
+
+		if postResult.Config.DedupSimilarityThreshold != newDedup {
+			t.Errorf("DedupSimilarityThreshold mismatch: expected %f, got %f", newDedup, postResult.Config.DedupSimilarityThreshold)
+		}
+		if postResult.Config.CronDailyHour != newCronHour {
+			t.Errorf("CronDailyHour mismatch: expected %d, got %d", newCronHour, postResult.Config.CronDailyHour)
+		}
+		if postResult.Config.CronDailyMinute != newCronMin {
+			t.Errorf("CronDailyMinute mismatch: expected %d, got %d", newCronMin, postResult.Config.CronDailyMinute)
+		}
+		if postResult.Config.CronArticlesPerSource != newCronArticles {
+			t.Errorf("CronArticlesPerSource mismatch: expected %d, got %d", newCronArticles, postResult.Config.CronArticlesPerSource)
+		}
+	})
+
+	// 3. Storage / .env Persistence Verification
+	t.Run("3_DotEnvPersistenceVerification", func(t *testing.T) {
+		envPath := filepath.Join(tempDir, ".env")
+		content, err := os.ReadFile(envPath)
+		if err != nil {
+			t.Fatalf("failed to read .env file at %s: %v", envPath, err)
+		}
+		envStr := string(content)
+
+		expectedKeys := []string{
+			"PORT=8899",
+			"HOST=127.0.0.1",
+			"CRAWLER_WORKERS=7",
+			"CRAWLER_DEFAULT_LIMIT=45",
+			"CRAWLER_TIMEOUT_SECONDS=120",
+			"DEDUP_THRESHOLD=0.92",
+			"PARAPHRASE_ENABLED=true",
+			"CRON_DAILY_HOUR=3",
+			"CRON_DAILY_MINUTE=45",
+			"CRON_ARTICLES_PER_SOURCE=150",
+		}
+
+		for _, key := range expectedKeys {
+			if !strings.Contains(envStr, key) {
+				t.Errorf(".env missing expected entry: %s", key)
+			}
+		}
+	})
+
+	// 4. Runtime / Service Behavior Verification
+	t.Run("4_RuntimeSchedulerHotReload", func(t *testing.T) {
+		resp, err := http.Get(ts.URL + "/api/scheduler/status")
+		if err != nil {
+			t.Fatalf("GET /api/scheduler/status failed: %v", err)
+		}
+		defer resp.Body.Close()
+
+		var schedStatus struct {
+			DailyAtHour       int `json:"daily_at_hour"`
+			DailyAtMinute     int `json:"daily_at_minute"`
+			ArticlesPerSource int `json:"articles_per_source"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&schedStatus); err != nil {
+			t.Fatalf("failed to decode scheduler status: %v", err)
+		}
+
+		if schedStatus.DailyAtHour != 3 || schedStatus.DailyAtMinute != 45 {
+			t.Errorf("Scheduler time not updated in runtime: expected 03:45, got %02d:%02d",
+				schedStatus.DailyAtHour, schedStatus.DailyAtMinute)
+		}
+		if schedStatus.ArticlesPerSource != 150 {
+			t.Errorf("Scheduler articles per source not updated in runtime: expected 150, got %d",
+				schedStatus.ArticlesPerSource)
+		}
+	})
+
+	t.Run("4_RuntimeParaphraseHotReload", func(t *testing.T) {
+		resp, err := http.Get(ts.URL + "/api/config")
+		if err != nil {
+			t.Fatalf("GET /api/config failed: %v", err)
+		}
+		defer resp.Body.Close()
+
+		var activeCfg config.AppConfig
+		if err := json.NewDecoder(resp.Body).Decode(&activeCfg); err != nil {
+			t.Fatalf("failed to decode config: %v", err)
+		}
+
+		if !activeCfg.ParaphraseEnabled {
+			t.Errorf("expected paraphrase_enabled to be true in runtime")
+		}
+	})
+
+	t.Run("4_RuntimeOutputDirHotReload", func(t *testing.T) {
+		resp, err := http.Get(ts.URL + "/api/config")
+		if err != nil {
+			t.Fatalf("GET /api/config failed: %v", err)
+		}
+		defer resp.Body.Close()
+
+		var activeCfg config.AppConfig
+		if err := json.NewDecoder(resp.Body).Decode(&activeCfg); err != nil {
+			t.Fatalf("failed to decode config: %v", err)
+		}
+
+		expectedOut := filepath.Join(tempDir, "custom_output")
+		if activeCfg.OutputDir != expectedOut {
+			t.Errorf("Output dir not updated in runtime config: expected %s, got %s",
+				expectedOut, activeCfg.OutputDir)
+		}
+	})
+
+	// 5. Boundary / Edge Case Testing (Min, Max, Invalids)
+	t.Run("5_BoundaryAndEdgeCases", func(t *testing.T) {
+		badDedup := 1.5
+		payload := map[string]interface{}{
+			"dedup_threshold": badDedup,
+		}
+		body, _ := json.Marshal(payload)
+		resp, err := http.Post(ts.URL+"/api/config", "application/json", bytes.NewBuffer(body))
+		if err != nil {
+			t.Fatalf("request failed: %v", err)
+		}
+		defer resp.Body.Close()
+
+		cfg := config.LoadAppConfig()
+		if cfg.DedupSimilarityThreshold > 1.0 {
+			t.Errorf("Dedup threshold accepted invalid value > 1.0: %f", cfg.DedupSimilarityThreshold)
+		}
+
+		minMaxPayload := map[string]interface{}{
+			"crawler_workers":       1,
+			"crawler_default_limit": 100,
+			"cron_daily_hour":       0,
+			"cron_daily_minute":     0,
+			"dedup_threshold":       0.5,
+		}
+		bodyMinMax, _ := json.Marshal(minMaxPayload)
+		respMinMax, err := http.Post(ts.URL+"/api/config", "application/json", bytes.NewBuffer(bodyMinMax))
+		if err != nil {
+			t.Fatalf("request failed: %v", err)
+		}
+		defer respMinMax.Body.Close()
+
+		if respMinMax.StatusCode != http.StatusOK {
+			t.Errorf("expected 200 for valid boundary values, got %d", respMinMax.StatusCode)
+		}
+
+		reloadedCfg := config.LoadAppConfig()
+		if reloadedCfg.CrawlerWorkers != 1 {
+			t.Errorf("expected workers=1, got %d", reloadedCfg.CrawlerWorkers)
+		}
+		if reloadedCfg.CrawlerDefaultLimit != 100 {
+			t.Errorf("expected default limit=100, got %d", reloadedCfg.CrawlerDefaultLimit)
+		}
+		if reloadedCfg.CronDailyHour != 0 || reloadedCfg.CronDailyMinute != 0 {
+			t.Errorf("expected cron 00:00, got %02d:%02d", reloadedCfg.CronDailyHour, reloadedCfg.CronDailyMinute)
+		}
+	})
+
+	// 6. Persistence After Simulated Restart
+	t.Run("6_SimulatedApplicationRestartPersistence", func(t *testing.T) {
+		config.ResetDotEnvOnce()
+		restoredCfg := config.LoadAppConfig()
+
+		if restoredCfg.CrawlerWorkers != 1 {
+			t.Errorf("After restart: expected CrawlerWorkers=1, got %d", restoredCfg.CrawlerWorkers)
+		}
+		if restoredCfg.CrawlerDefaultLimit != 100 {
+			t.Errorf("After restart: expected CrawlerDefaultLimit=100, got %d", restoredCfg.CrawlerDefaultLimit)
+		}
+		if restoredCfg.CronDailyHour != 0 {
+			t.Errorf("After restart: expected CronDailyHour=0, got %d", restoredCfg.CronDailyHour)
+		}
+		if restoredCfg.Port != 8899 {
+			t.Errorf("After restart: expected Port=8899, got %d", restoredCfg.Port)
+		}
+	})
+
+	// 7. Reverting Back to Standard Defaults
+	t.Run("7_RevertToStandardDefaults", func(t *testing.T) {
+		resetPayload := map[string]interface{}{
+			"server_port":                8081,
+			"server_host":                "0.0.0.0",
+			"crawler_workers":           3,
+			"crawler_default_limit":      20,
+			"crawler_timeout_seconds":    60,
+			"dedup_threshold":            0.85,
+			"paraphrase_enabled":         true,
+			"paraphrase_test_limit":      5,
+			"paraphrase_timeout_seconds": 60,
+			"cron_daily_hour":            1,
+			"cron_daily_minute":          0,
+			"cron_articles_per_source":   100,
+			"output_dir":                 "output",
+		}
+
+		body, _ := json.Marshal(resetPayload)
+		resp, err := http.Post(ts.URL+"/api/config", "application/json", bytes.NewBuffer(body))
+		if err != nil {
+			t.Fatalf("POST reset failed: %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK from POST reset, got %d", resp.StatusCode)
+		}
+
+		finalCfg := config.LoadAppConfig()
+		if finalCfg.CrawlerWorkers != 3 {
+			t.Errorf("expected final workers=3, got %d", finalCfg.CrawlerWorkers)
+		}
+		if finalCfg.CrawlerDefaultLimit != 20 {
+			t.Errorf("expected final default limit=20, got %d", finalCfg.CrawlerDefaultLimit)
+		}
+	})
+}
+
 
 
 

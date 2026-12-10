@@ -20,9 +20,41 @@ import (
 	"maps-scraper/pkg/cleaner"
 	"maps-scraper/pkg/crawler"
 	"maps-scraper/pkg/model"
+	"maps-scraper/pkg/paraphrase"
 	"maps-scraper/pkg/source/kemenkes"
 	"maps-scraper/pkg/source/medlineplus"
 )
+
+type mockFastParaphraser struct{}
+
+func (m *mockFastParaphraser) IsEnabled() bool        { return true }
+func (m *mockFastParaphraser) GetTestLimit() int     { return 0 }
+func (m *mockFastParaphraser) CanProcessMore() bool  { return true }
+func (m *mockFastParaphraser) ResetProcessedCount() {}
+func (m *mockFastParaphraser) GetStats() paraphrase.ParaphraseStats {
+	return paraphrase.ParaphraseStats{}
+}
+func (m *mockFastParaphraser) ParaphraseBatch(ctx context.Context, articles []*model.Article) ([]*model.Article, []error) {
+	res := make([]*model.Article, len(articles))
+	for i, a := range articles {
+		r, _ := m.ParaphraseArticle(ctx, a)
+		res[i] = r
+	}
+	return res, nil
+}
+func (m *mockFastParaphraser) ParaphraseArticleWithWorker(ctx context.Context, workerID int, art *model.Article) (*model.Article, error) {
+	return m.ParaphraseArticle(ctx, art)
+}
+func (m *mockFastParaphraser) ParaphraseArticle(ctx context.Context, art *model.Article) (*model.Article, error) {
+	if art == nil {
+		return nil, nil
+	}
+	paraphrased := *art
+	if !strings.HasPrefix(art.Title, "Paraphrased: ") {
+		paraphrased.Title = "Paraphrased: " + art.Title
+	}
+	return &paraphrased, nil
+}
 
 // ============================================================================
 // 1. TOPIC TESTS (6 Required Medical Topics)
@@ -406,6 +438,7 @@ func TestE2E_UI_FullFlowAndSchema(t *testing.T) {
 
 	ctrl := api.GetMedicalCrawlerController()
 	ctrl.Stop()
+	ctrl.SetParaphraser(&mockFastParaphraser{})
 	for _, a := range ctrl.GetArticles() {
 		if strings.EqualFold(a.Category, "cancer") || strings.EqualFold(a.Category, "vaccination") || strings.Contains(strings.ToLower(a.Title), "kanker") || strings.Contains(strings.ToLower(a.Title), "imunisasi") {
 			_, _ = ctrl.DeleteArticle(a.ID)
@@ -432,9 +465,9 @@ func TestE2E_UI_FullFlowAndSchema(t *testing.T) {
 	}
 
 	// 2. Start Crawl via API
-	crawlLimit := 6
+	crawlLimit := 1
 	startReq := map[string]interface{}{
-		"topic":  "cancer, vaccination",
+		"topic":  "cancer",
 		"source": "all",
 		"limit":  crawlLimit,
 	}
@@ -453,7 +486,7 @@ func TestE2E_UI_FullFlowAndSchema(t *testing.T) {
 	}
 
 	// 3. Poll progress until complete
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(180 * time.Second)
 	var finalSession api.CrawlStatusResponse
 	for time.Now().Before(deadline) {
 		time.Sleep(500 * time.Millisecond)

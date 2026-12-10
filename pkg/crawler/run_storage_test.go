@@ -174,4 +174,41 @@ func TestRunStorage_DeleteRun(t *testing.T) {
 	}
 }
 
+func TestRunStorage_DeleteArticle(t *testing.T) {
+	tempDir, err := os.MkdirTemp("", "run_storage_art_del_*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	storagePath := filepath.Join(tempDir, "runs.json")
+	rs := crawler.NewRunStorage(storagePath)
+
+	runA, _ := rs.CreateRun("Halodoc", "https://www.halodoc.com/artikel", "Diabetes", 2, "manual")
+	_ = rs.RecordArticleRun(runA.ID, "art_1")
+	_ = rs.RecordArticleRun(runA.ID, "art_2")
+
+	if len(rs.GetArticlesForRun(runA.ID)) != 2 {
+		t.Fatalf("expected 2 articles mapped to runA")
+	}
+
+	// Delete art_1
+	if !rs.DeleteArticle("art_1") {
+		t.Errorf("expected DeleteArticle(art_1) to return true")
+	}
+
+	artsRemaining := rs.GetArticlesForRun(runA.ID)
+	if len(artsRemaining) != 1 || artsRemaining[0] != "art_2" {
+		t.Errorf("expected only art_2 remaining, got %v", artsRemaining)
+	}
+
+	// Verify reload from disk
+	rsReloaded := crawler.NewRunStorage(storagePath)
+	artsReloaded := rsReloaded.GetArticlesForRun(runA.ID)
+	if len(artsReloaded) != 1 || artsReloaded[0] != "art_2" {
+		t.Errorf("expected persistence of article deletion, got %v", artsReloaded)
+	}
+}
+
+
 

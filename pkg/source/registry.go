@@ -17,7 +17,6 @@ const DefaultStoragePath = "data/trusted_sources.json"
 // InitialDefaultSources contains the mandatory seed medical source URLs.
 var InitialDefaultSources = []string{
 	"https://www.halodoc.com/artikel",
-	"https://ayosehat.kemkes.go.id/topik-az",
 	"https://health.detik.com",
 	"https://health.kompas.com/",
 }
@@ -67,30 +66,12 @@ func NewRegistry(storagePath string) *Registry {
 		sources:     make([]string, 0),
 	}
 
-	if err := r.load(); err != nil || len(r.sources) == 0 {
+	if _, err := os.Stat(r.storagePath); os.IsNotExist(err) {
 		r.sources = make([]string, len(InitialDefaultSources))
 		copy(r.sources, InitialDefaultSources)
 		_ = r.saveLocked()
 	} else {
-		r.mu.Lock()
-		modified := false
-		for _, def := range InitialDefaultSources {
-			found := false
-			for _, s := range r.sources {
-				if strings.EqualFold(strings.TrimRight(s, "/"), strings.TrimRight(def, "/")) {
-					found = true
-					break
-				}
-			}
-			if !found {
-				r.sources = append(r.sources, def)
-				modified = true
-			}
-		}
-		if modified {
-			_ = r.saveLocked()
-		}
-		r.mu.Unlock()
+		_ = r.load()
 	}
 
 	return r

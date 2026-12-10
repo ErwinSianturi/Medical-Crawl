@@ -8,34 +8,23 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
 	"maps-scraper/pkg/api"
+	"maps-scraper/pkg/config"
 )
 
-func getEnv(key, defaultVal string) string {
-	if val := os.Getenv(key); val != "" {
-		return val
-	}
-	return defaultVal
-}
-
-func getEnvInt(key string, defaultVal int) int {
-	if val := os.Getenv(key); val != "" {
-		if i, err := strconv.Atoi(val); err == nil {
-			return i
-		}
-	}
-	return defaultVal
-}
-
 func main() {
-	defaultPort := getEnvInt("PORT", 8081)
-	defaultHost := getEnv("HOST", "0.0.0.0")
-	defaultWebDir := getEnv("WEB_DIR", "web")
-	defaultOutputDir := getEnv("OUTPUT_DIR", "output")
+	// Ensure .env is loaded first before evaluating any configurations
+	config.LoadDotEnv()
+
+	defaultPort := config.GetInt("PORT", 8081)
+	defaultHost := config.GetString("HOST", "0.0.0.0")
+	defaultWebDir := config.GetString("WEB_DIR", "web")
+	defaultOutputDir := config.GetString("OUTPUT_DIR", "output")
+	defaultDataDir := config.GetString("DATA_DIR", "data")
+	defaultImagesDir := config.GetString("IMAGES_DIR", config.GetString("GAMBAR_DIR", "gambar"))
 
 	port := flag.Int("port", defaultPort, "HTTP Server Port")
 	host := flag.String("host", defaultHost, "HTTP Server Host Interface")
@@ -49,13 +38,20 @@ func main() {
 	log.Printf("[SERVER] Listening on http://%s:%d\n", *host, *port)
 	log.Printf("[FRONTEND] Web Directory: %s\n", *webDir)
 	log.Printf("[STORAGE] Output Directory: %s\n", *outputDir)
+	log.Printf("[STORAGE] Data Directory: %s\n", defaultDataDir)
+	log.Printf("[STORAGE] Images Directory: %s\n", defaultImagesDir)
 	log.Println("================================================================================")
 
 	// Ensure runtime directories exist
 	_ = os.MkdirAll(*webDir, 0755)
 	_ = os.MkdirAll(*outputDir, 0755)
+	_ = os.MkdirAll(defaultDataDir, 0755)
+	_ = os.MkdirAll(defaultImagesDir, 0755)
 
-	// Initialize API Server
+	// Initialize API Server and sync output directory to controller
+	ctrl := api.GetMedicalCrawlerController()
+	ctrl.SetOutputDir(*outputDir)
+
 	server := api.NewServer()
 
 	mux := http.NewServeMux()

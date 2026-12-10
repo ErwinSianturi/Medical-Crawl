@@ -397,6 +397,9 @@ func (rs *RunStorage) GetRun(runID string) (*model.CrawlRun, bool) {
 		return nil, false
 	}
 	cp := *r
+	if ids, exists := rs.runArticleIDs[runID]; exists {
+		cp.ArticleIDs = ids
+	}
 	return &cp, true
 }
 
@@ -408,6 +411,9 @@ func (rs *RunStorage) GetAllRuns() []*model.CrawlRun {
 	result := make([]*model.CrawlRun, len(rs.runList))
 	for i, r := range rs.runList {
 		cp := *r
+		if ids, exists := rs.runArticleIDs[r.ID]; exists {
+			cp.ArticleIDs = ids
+		}
 		result[i] = &cp
 	}
 	return result
@@ -422,6 +428,9 @@ func (rs *RunStorage) GetLatestRun() *model.CrawlRun {
 		return nil
 	}
 	cp := *rs.runList[0]
+	if ids, exists := rs.runArticleIDs[cp.ID]; exists {
+		cp.ArticleIDs = ids
+	}
 	return &cp
 }
 
@@ -447,6 +456,9 @@ func (rs *RunStorage) GetRunsByDate(dateStr string) []*model.CrawlRun {
 		ry, rm, rd := r.StartedAt.Date()
 		if ry == targetY && rm == targetM && rd == targetD {
 			cp := *r
+			if ids, exists := rs.runArticleIDs[r.ID]; exists {
+				cp.ArticleIDs = ids
+			}
 			matched = append(matched, &cp)
 		}
 	}
@@ -554,6 +566,67 @@ func (rs *RunStorage) DeleteRun(runID string) (bool, error) {
 	}
 
 	return true, nil
+}
+
+// DeleteArticle removes an article ID from the run-article mappings and persists the changes.
+func (rs *RunStorage) DeleteArticle(artID string) bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+
+	normID := strings.TrimSpace(artID)
+	if normID == "" {
+		return false
+	}
+
+	found := false
+	if runID, ok := rs.articleToRun[normID]; ok {
+		delete(rs.articleToRun, normID)
+		found = true
+		if ids, exists := rs.runArticleIDs[runID]; exists {
+			newIDs := make([]string, 0, len(ids))
+			for _, id := range ids {
+				if id != normID {
+					newIDs = append(newIDs, id)
+				}
+			}
+			if len(newIDs) == 0 {
+				delete(rs.runArticleIDs, runID)
+			} else {
+				rs.runArticleIDs[runID] = newIDs
+			}
+		}
+	}
+
+	// Double check across all runArticleIDs just in case mapping wasn't bidirectional
+	for rID, ids := range rs.runArticleIDs {
+		contains := false
+		for _, id := range ids {
+			if id == normID {
+				contains = true
+				break
+			}
+		}
+		if contains {
+			found = true
+			newIDs := make([]string, 0, len(ids))
+			for _, id := range ids {
+				if id != normID {
+					newIDs = append(newIDs, id)
+				}
+			}
+			if len(newIDs) == 0 {
+				delete(rs.runArticleIDs, rID)
+			} else {
+				rs.runArticleIDs[rID] = newIDs
+			}
+		}
+	}
+
+	if found {
+		_ = rs.saveArticleMappingsLocked()
+	}
+
+	return found
 }
 
 

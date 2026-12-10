@@ -10,7 +10,9 @@ import (
 
 	"maps-scraper/pkg/classifier"
 	"maps-scraper/pkg/cleaner"
+	"maps-scraper/pkg/imagegen"
 	"maps-scraper/pkg/model"
+	"maps-scraper/pkg/paraphrase"
 )
 
 var (
@@ -24,11 +26,13 @@ var (
 
 // ArticleProcessorConfig configures validation, sanitization, and deduplication thresholds.
 type ArticleProcessorConfig struct {
-	MinTitleLen        int     `json:"min_title_len"`
-	MinDescLen         int     `json:"min_desc_len"`
-	TitleSimThreshold  float64 `json:"title_sim_threshold"` // e.g. 0.85 for fuzzy duplicate detection
-	EnableFuzzyDedup   bool    `json:"enable_fuzzy_dedup"`
-	AutoClassify       bool    `json:"auto_classify"`
+	MinTitleLen        int                          `json:"min_title_len"`
+	MinDescLen         int                          `json:"min_desc_len"`
+	TitleSimThreshold  float64                      `json:"title_sim_threshold"` // e.g. 0.85 for fuzzy duplicate detection
+	EnableFuzzyDedup   bool                         `json:"enable_fuzzy_dedup"`
+	AutoClassify       bool                         `json:"auto_classify"`
+	Paraphraser        paraphrase.ParaphraseService `json:"-"`
+	ImageGenerator     imagegen.ImageGenerator      `json:"-"`
 }
 
 // DefaultArticleProcessorConfig returns standard production defaults.
@@ -44,11 +48,13 @@ func DefaultArticleProcessorConfig() ArticleProcessorConfig {
 
 // ArticleProcessor provides thread-safe validation, sanitization, and deduplication for Article items.
 type ArticleProcessor struct {
-	cfg        ArticleProcessorConfig
-	mu         sync.RWMutex
-	cleaner    *cleaner.ArticleCleaner
-	dedup      *cleaner.Deduplicator
-	classifier *classifier.Classifier
+	cfg            ArticleProcessorConfig
+	mu             sync.RWMutex
+	cleaner        *cleaner.ArticleCleaner
+	dedup          *cleaner.Deduplicator
+	classifier     *classifier.Classifier
+	paraphraser    paraphrase.ParaphraseService
+	imageGenerator imagegen.ImageGenerator
 }
 
 // NewArticleProcessor creates an initialized ArticleProcessor.
@@ -69,10 +75,12 @@ func NewArticleProcessor(cfg ArticleProcessorConfig) *ArticleProcessor {
 	}
 
 	return &ArticleProcessor{
-		cfg:        cfg,
-		cleaner:    cleaner.NewArticleCleaner(cleanerCfg),
-		dedup:      cleaner.NewDeduplicator(cfg.TitleSimThreshold),
-		classifier: classifier.NewDefaultClassifier(),
+		cfg:         cfg,
+		cleaner:     cleaner.NewArticleCleaner(cleanerCfg),
+		dedup:          cleaner.NewDeduplicator(cfg.TitleSimThreshold),
+		classifier:     classifier.NewDefaultClassifier(),
+		paraphraser:    cfg.Paraphraser,
+		imageGenerator: cfg.ImageGenerator,
 	}
 }
 
@@ -81,6 +89,20 @@ func (p *ArticleProcessor) SetClassifier(c *classifier.Classifier) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.classifier = c
+}
+
+// SetParaphraser sets or updates the paraphrase service on the processor.
+func (p *ArticleProcessor) SetParaphraser(svc paraphrase.ParaphraseService) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.paraphraser = svc
+}
+
+// SetImageGenerator sets or updates the AI image generator on the processor.
+func (p *ArticleProcessor) SetImageGenerator(gen imagegen.ImageGenerator) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.imageGenerator = gen
 }
 
 // Process sanitizes, validates, and deduplicates an incoming Article.
@@ -152,6 +174,28 @@ func (p *ArticleProcessor) Process(ctx context.Context, raw *model.Article, sour
 			return nil, fmt.Errorf("%w: %s", ErrDuplicateURL, sourceURL)
 		}
 		return nil, fmt.Errorf("%w: %s", ErrDuplicateTitle, dedupRes.Reason)
+	}
+
+	// 4. Paraphrase Title & Content via LLM API if enabled
+	p.mu.RLock()
+	paraphraser := p.paraphraser
+	p.mu.RUnlock()
+
+	if paraphraser != nil && paraphraser.IsEnabled() {
+		paraphrased, err := paraphraser.ParaphraseArticle(ctx, cleaned)
+		if err != nil {
+			return nil, fmt.Errorf("paraphrase API failed: %w", err)
+		}
+		cleaned = paraphrased
+	}
+
+	// 5. Stage 2: AI Image Generation from Paraphrased Title if enabled
+	p.mu.RLock()
+	imggen := p.imageGenerator
+	p.mu.RUnlock()
+
+	if imggen != nil && imggen.IsEnabled() {
+		cleaned = imggen.ProcessArticle(ctx, cleaned)
 	}
 
 	return cleaned, nil

@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,8 +18,11 @@ import (
 
 	"maps-scraper/pkg/classifier"
 	"maps-scraper/pkg/cleaner"
+	"maps-scraper/pkg/config"
 	"maps-scraper/pkg/crawler"
+	"maps-scraper/pkg/imagegen"
 	"maps-scraper/pkg/model"
+	"maps-scraper/pkg/paraphrase"
 	"maps-scraper/pkg/scheduler"
 	"maps-scraper/pkg/source"
 	"maps-scraper/pkg/source/detik"
@@ -27,6 +32,12 @@ import (
 	"maps-scraper/pkg/source/medlineplus"
 )
 
+// writeJSONError writes a standard JSON error response.
+func writeJSONError(w http.ResponseWriter, message string, statusCode int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+}
 
 // MedicalSourceInfo describes an approved trusted medical source.
 type MedicalSourceInfo struct {
@@ -88,6 +99,8 @@ type MedicalCrawlerController struct {
 	cleaner           *cleaner.ArticleCleaner
 	runStorage        *crawler.RunStorage
 	scheduler         *scheduler.DailyScheduler
+	paraphraser       paraphrase.ParaphraseService
+	imageGenerator    imagegen.ImageGenerator
 }
 
 var (
@@ -98,12 +111,24 @@ var (
 // GetMedicalCrawlerController provides a singleton controller instance.
 func GetMedicalCrawlerController() *MedicalCrawlerController {
 	defaultControllerOnce.Do(func() {
+		appCfg := config.LoadAppConfig()
 		runStorage := crawler.GetRunStorage()
+		pConfig := paraphrase.LoadConfigFromEnv()
+		pService := paraphrase.NewService(pConfig, nil)
+		imgConfig := imagegen.LoadConfigFromEnv()
+		imgService := imagegen.NewService(imgConfig, nil)
+
+		outputPath := filepath.Join(appCfg.OutputDir, "articles.json")
+		if envPath := config.GetString("OUTPUT_PATH", ""); envPath != "" {
+			outputPath = envPath
+		}
 
 		ctrl := &MedicalCrawlerController{
-			outputPath:        "output/articles.json",
+			outputPath:        outputPath,
 			classifier:        classifier.NewDefaultClassifier(),
 			cleaner:           cleaner.NewArticleCleaner(cleaner.DefaultCleanerConfig()),
+			paraphraser:       pService,
+			imageGenerator:    imgService,
 			sessionHistory:    make([]*CrawlStatusResponse, 0),
 			articleSessionMap: make(map[string]string),
 			articleRunMap:     make(map[string]string),
@@ -119,9 +144,9 @@ func GetMedicalCrawlerController() *MedicalCrawlerController {
 		// Initialize DailyScheduler (default: 01:00 AM daily WIB, default 100 articles per source)
 		schedCfg := scheduler.Config{
 			Enabled:           true,
-			DailyAtHour:       1,
-			DailyAtMinute:     0,
-			ArticlesPerSource: 100,
+			DailyAtHour:       appCfg.CronDailyHour,
+			DailyAtMinute:     appCfg.CronDailyMinute,
+			ArticlesPerSource: appCfg.CronArticlesPerSource,
 		}
 		ctrl.scheduler = scheduler.NewDailyScheduler(schedCfg, func(triggerType string) error {
 			req := CrawlRequest{
@@ -132,11 +157,11 @@ func GetMedicalCrawlerController() *MedicalCrawlerController {
 			}
 			_, err := ctrl.StartCrawl(req)
 			return err
-		}, "data/scheduler_config.json")
+		}, filepath.Join(appCfg.DataDir, "scheduler_config.json"))
 		ctrl.scheduler.Start()
 
 		// Preload articles if output file already exists
-		if existing, err := crawler.ReadArticlesJSON("output/articles.json"); err == nil && len(existing) > 0 {
+		if existing, err := crawler.ReadArticlesJSON(outputPath); err == nil && len(existing) > 0 {
 			// Find or seed initial baseline run
 			latestRun := runStorage.GetLatestRun()
 			if latestRun == nil {
@@ -201,6 +226,41 @@ func GetMedicalCrawlerController() *MedicalCrawlerController {
 		defaultController = ctrl
 	})
 	return defaultController
+}
+
+// SetOutputPath updates the output file path for crawled articles.
+func (ctrl *MedicalCrawlerController) SetOutputPath(path string) {
+	ctrl.mu.Lock()
+	defer ctrl.mu.Unlock()
+	ctrl.outputPath = path
+}
+
+// SetOutputDir sets the output directory and updates the output path to articles.json inside it.
+func (ctrl *MedicalCrawlerController) SetOutputDir(dir string) {
+	ctrl.mu.Lock()
+	defer ctrl.mu.Unlock()
+	ctrl.outputPath = filepath.Join(dir, "articles.json")
+}
+
+// SetParaphraser updates the paraphrase service on the controller.
+func (ctrl *MedicalCrawlerController) SetParaphraser(svc paraphrase.ParaphraseService) {
+	ctrl.mu.Lock()
+	defer ctrl.mu.Unlock()
+	ctrl.paraphraser = svc
+}
+
+// SetImageGenerator updates the AI image generator on the controller.
+func (ctrl *MedicalCrawlerController) SetImageGenerator(gen imagegen.ImageGenerator) {
+	ctrl.mu.Lock()
+	defer ctrl.mu.Unlock()
+	ctrl.imageGenerator = gen
+}
+
+// GetImageGenerator returns the AI image generator on the controller.
+func (ctrl *MedicalCrawlerController) GetImageGenerator() imagegen.ImageGenerator {
+	ctrl.mu.RLock()
+	defer ctrl.mu.RUnlock()
+	return ctrl.imageGenerator
 }
 
 // handleSources handles GET, POST, DELETE for trusted sources registry.
@@ -270,7 +330,7 @@ func (s *Server) handleSources(w http.ResponseWriter, r *http.Request) {
 		})
 
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeJSONError(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
 }
 
@@ -287,13 +347,13 @@ func (s *Server) handleCrawl(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeJSONError(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
 	var req CrawlRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, fmt.Sprintf("invalid json payload: %v", err), http.StatusBadRequest)
+		writeJSONError(w, fmt.Sprintf("invalid json payload: %v", err), http.StatusBadRequest)
 		return
 	}
 
@@ -305,7 +365,7 @@ func (s *Server) handleCrawl(w http.ResponseWriter, r *http.Request) {
 		req.Source = "all"
 	}
 	if req.Limit <= 0 {
-		req.Limit = 20
+		req.Limit = config.GetInt("CRAWLER_DEFAULT_LIMIT", 20)
 	}
 	if req.Limit > 100 {
 		req.Limit = 100
@@ -314,7 +374,7 @@ func (s *Server) handleCrawl(w http.ResponseWriter, r *http.Request) {
 	ctrl := GetMedicalCrawlerController()
 	state, err := ctrl.StartCrawl(req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusConflict)
+		writeJSONError(w, err.Error(), http.StatusConflict)
 		return
 	}
 
@@ -540,7 +600,7 @@ func (s *Server) handleSchedulerTrigger(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeJSONError(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
@@ -591,7 +651,7 @@ func (s *Server) handleSchedulerConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method != http.MethodPost && r.Method != http.MethodPut {
-		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		writeJSONError(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
@@ -610,11 +670,12 @@ func (s *Server) handleSchedulerConfig(w http.ResponseWriter, r *http.Request) {
 	parsedTime := false
 
 	if strings.TrimSpace(req.Time) != "" {
-		parts := strings.Split(strings.TrimSpace(req.Time), ":")
+		normTime := strings.ReplaceAll(strings.TrimSpace(req.Time), ".", ":")
+		parts := strings.Split(normTime, ":")
 		if len(parts) == 2 {
 			h, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
 			m, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
-			if err1 == nil && err2 == nil {
+			if err1 == nil && err2 == nil && h >= 0 && h <= 23 && m >= 0 && m <= 59 {
 				hour = h
 				minute = m
 				parsedTime = true
@@ -622,7 +683,7 @@ func (s *Server) handleSchedulerConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		if !parsedTime {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": "Invalid time format. Expected 'HH:mm' (e.g. 02:00, 08:30)"})
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "Invalid time format. Expected 'HH:mm' (e.g. 09:00, 09.00, 02:30)"})
 			return
 		}
 	} else if req.Hour != nil && req.Minute != nil {
@@ -656,6 +717,186 @@ func (s *Server) handleSchedulerConfig(w http.ResponseWriter, r *http.Request) {
 		"articles_per_source": st.ArticlesPerSource,
 		"next_run_time":       st.NextRunTime,
 		"status":              st,
+	})
+}
+
+// handleConfig handles GET (read active config) and POST/PUT (update dynamic runtime config).
+func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	ctrl := GetMedicalCrawlerController()
+
+	if r.Method == http.MethodGet {
+		appCfg := config.LoadAppConfig()
+		_ = json.NewEncoder(w).Encode(appCfg)
+		return
+	}
+
+	if r.Method != http.MethodPost && r.Method != http.MethodPut {
+		writeJSONError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		ServerPort               *int     `json:"server_port,omitempty"`
+		ServerHost               *string  `json:"server_host,omitempty"`
+		CrawlerWorkers           *int     `json:"crawler_workers,omitempty"`
+		CrawlerDefaultLimit      *int     `json:"crawler_default_limit,omitempty"`
+		CrawlerTimeoutSeconds    *int     `json:"crawler_timeout_seconds,omitempty"`
+		DedupThreshold           *float64 `json:"dedup_threshold,omitempty"`
+		ParaphraseEnabled        *bool    `json:"paraphrase_enabled,omitempty"`
+
+		ParaphraseTestLimit      *int     `json:"paraphrase_test_limit,omitempty"`
+		ParaphraseTimeoutSeconds *int     `json:"paraphrase_timeout_seconds,omitempty"`
+		ParaphraseWorkers        *int     `json:"paraphrase_workers,omitempty"`
+		ParaphraseMaxRetries     *int     `json:"paraphrase_max_retries,omitempty"`
+		ImageGenEnabled        *bool    `json:"image_gen_enabled,omitempty"`
+		ImageGenAPIURL         *string  `json:"image_gen_api_url,omitempty"`
+		ImageGenAPIKey         *string  `json:"image_gen_api_key,omitempty"`
+		ImageGenTimeoutSeconds *int     `json:"image_gen_timeout_seconds,omitempty"`
+		ImageGenWorkers        *int     `json:"image_gen_workers,omitempty"`
+		ImageGenMaxRetries     *int     `json:"image_gen_max_retries,omitempty"`
+		ImageGenTestLimit      *int     `json:"image_gen_test_limit,omitempty"`
+		CronDailyTime            *string  `json:"cron_daily_time,omitempty"`
+		CronDailyHour            *int     `json:"cron_daily_hour,omitempty"`
+		CronDailyMinute          *int     `json:"cron_daily_minute,omitempty"`
+		CronArticlesPerSource    *int     `json:"cron_articles_per_source,omitempty"`
+		OutputDir                *string  `json:"output_dir,omitempty"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid JSON payload: " + err.Error()})
+		return
+	}
+
+	updates := make(map[string]string)
+
+	if req.ServerPort != nil && *req.ServerPort > 0 && *req.ServerPort <= 65535 {
+		updates["PORT"] = strconv.Itoa(*req.ServerPort)
+	}
+	if req.ServerHost != nil && strings.TrimSpace(*req.ServerHost) != "" {
+		updates["HOST"] = strings.TrimSpace(*req.ServerHost)
+	}
+
+	if req.CrawlerWorkers != nil && *req.CrawlerWorkers > 0 {
+		updates["CRAWLER_WORKERS"] = strconv.Itoa(*req.CrawlerWorkers)
+	}
+	if req.CrawlerDefaultLimit != nil && *req.CrawlerDefaultLimit > 0 {
+		updates["CRAWLER_DEFAULT_LIMIT"] = strconv.Itoa(*req.CrawlerDefaultLimit)
+	}
+	if req.CrawlerTimeoutSeconds != nil && *req.CrawlerTimeoutSeconds >= 0 {
+		updates["CRAWLER_TIMEOUT_SECONDS"] = strconv.Itoa(*req.CrawlerTimeoutSeconds)
+	}
+	if req.DedupThreshold != nil && *req.DedupThreshold > 0 && *req.DedupThreshold <= 1.0 {
+		updates["DEDUP_THRESHOLD"] = fmt.Sprintf("%.2f", *req.DedupThreshold)
+	}
+	if req.ParaphraseEnabled != nil {
+		updates["PARAPHRASE_ENABLED"] = strconv.FormatBool(*req.ParaphraseEnabled)
+	}
+	if req.ImageGenEnabled != nil {
+		updates["IMAGE_GENERATION_ENABLED"] = strconv.FormatBool(*req.ImageGenEnabled)
+	}
+	if req.ImageGenAPIURL != nil && strings.TrimSpace(*req.ImageGenAPIURL) != "" {
+		updates["IMAGE_GENERATION_API_URL"] = strings.TrimSpace(*req.ImageGenAPIURL)
+	}
+	if req.ImageGenAPIKey != nil && strings.TrimSpace(*req.ImageGenAPIKey) != "" {
+		updates["IMAGE_GENERATION_API_KEY"] = strings.TrimSpace(*req.ImageGenAPIKey)
+	}
+	if req.ImageGenTimeoutSeconds != nil && *req.ImageGenTimeoutSeconds >= 0 {
+		updates["IMAGE_GENERATION_TIMEOUT_SECONDS"] = strconv.Itoa(*req.ImageGenTimeoutSeconds)
+	}
+	if req.ImageGenWorkers != nil && *req.ImageGenWorkers > 0 {
+		updates["IMAGE_GENERATION_WORKERS"] = strconv.Itoa(*req.ImageGenWorkers)
+	}
+	if req.ImageGenMaxRetries != nil && *req.ImageGenMaxRetries > 0 {
+		updates["IMAGE_GENERATION_MAX_RETRIES"] = strconv.Itoa(*req.ImageGenMaxRetries)
+	}
+	if req.ImageGenTestLimit != nil && *req.ImageGenTestLimit >= 0 {
+		updates["IMAGE_GENERATION_TEST_LIMIT"] = strconv.Itoa(*req.ImageGenTestLimit)
+	}
+
+	if req.ParaphraseTestLimit != nil && *req.ParaphraseTestLimit > 0 {
+		updates["PARAPHRASE_TEST_LIMIT"] = strconv.Itoa(*req.ParaphraseTestLimit)
+	}
+	if req.ParaphraseTimeoutSeconds != nil && *req.ParaphraseTimeoutSeconds >= 0 {
+		updates["PARAPHRASE_TIMEOUT_SECONDS"] = strconv.Itoa(*req.ParaphraseTimeoutSeconds)
+	}
+	if req.ParaphraseWorkers != nil && *req.ParaphraseWorkers > 0 {
+		updates["PARAPHRASE_WORKERS"] = strconv.Itoa(*req.ParaphraseWorkers)
+	}
+	if req.ParaphraseMaxRetries != nil && *req.ParaphraseMaxRetries > 0 {
+		updates["PARAPHRASE_MAX_RETRIES"] = strconv.Itoa(*req.ParaphraseMaxRetries)
+	}
+	if req.CronDailyTime != nil && strings.TrimSpace(*req.CronDailyTime) != "" {
+		normTime := strings.ReplaceAll(strings.TrimSpace(*req.CronDailyTime), ".", ":")
+		parts := strings.Split(normTime, ":")
+		if len(parts) == 2 {
+			if h, err1 := strconv.Atoi(strings.TrimSpace(parts[0])); err1 == nil && h >= 0 && h <= 23 {
+				updates["CRON_DAILY_HOUR"] = strconv.Itoa(h)
+				req.CronDailyHour = &h
+			}
+			if m, err2 := strconv.Atoi(strings.TrimSpace(parts[1])); err2 == nil && m >= 0 && m <= 59 {
+				updates["CRON_DAILY_MINUTE"] = strconv.Itoa(m)
+				req.CronDailyMinute = &m
+			}
+		}
+	}
+	if req.CronDailyHour != nil && *req.CronDailyHour >= 0 && *req.CronDailyHour <= 23 {
+		updates["CRON_DAILY_HOUR"] = strconv.Itoa(*req.CronDailyHour)
+	}
+	if req.CronDailyMinute != nil && *req.CronDailyMinute >= 0 && *req.CronDailyMinute <= 59 {
+		updates["CRON_DAILY_MINUTE"] = strconv.Itoa(*req.CronDailyMinute)
+	}
+	if req.CronArticlesPerSource != nil && *req.CronArticlesPerSource > 0 {
+		updates["CRON_ARTICLES_PER_SOURCE"] = strconv.Itoa(*req.CronArticlesPerSource)
+	}
+	if req.OutputDir != nil && strings.TrimSpace(*req.OutputDir) != "" {
+		updates["OUTPUT_DIR"] = strings.TrimSpace(*req.OutputDir)
+		ctrl.SetOutputDir(strings.TrimSpace(*req.OutputDir))
+	}
+
+	// Persist to .env and active environment
+	if err := config.SaveDotEnv(updates); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to save configuration: " + err.Error()})
+		return
+	}
+
+	// Hot-reload paraphrase service
+	pConfig := paraphrase.LoadConfigFromEnv()
+	pService := paraphrase.NewService(pConfig, nil)
+	ctrl.SetParaphraser(pService)
+
+	// Hot-reload image generator service
+	imgConfig := imagegen.LoadConfigFromEnv()
+	imgService := imagegen.NewService(imgConfig, nil)
+	ctrl.SetImageGenerator(imgService)
+
+	// Hot-reload scheduler if scheduler settings changed
+	if req.CronDailyHour != nil || req.CronDailyMinute != nil {
+		h := config.GetInt("CRON_DAILY_HOUR", 1)
+		m := config.GetInt("CRON_DAILY_MINUTE", 0)
+		_ = ctrl.scheduler.UpdateSchedule(h, m)
+	}
+	if req.CronArticlesPerSource != nil {
+		_ = ctrl.scheduler.UpdateArticlesPerSource(*req.CronArticlesPerSource)
+	}
+
+	appCfg := config.LoadAppConfig()
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"status":  "success",
+		"message": "Konfigurasi berhasil disimpan dan diperbarui secara live",
+		"config":  appCfg,
 	})
 }
 
@@ -695,7 +936,35 @@ func sortArticles(articles []model.Article, sortOrder string) []model.Article {
 	return res
 }
 
-// handleArticles handles GET (list with optional sorting and session filter) and DELETE (delete by unique ID).
+// matchesArticleSource checks if an article's source_url matches a given source name or URL pattern.
+func matchesArticleSource(sourceURL, sourceFilter string) bool {
+	if sourceFilter == "" || strings.EqualFold(sourceFilter, "all") || strings.EqualFold(sourceFilter, "all sources") || strings.EqualFold(sourceFilter, "semua sumber") {
+		return true
+	}
+	s := strings.ToLower(strings.TrimSpace(sourceFilter))
+	u := strings.ToLower(strings.TrimSpace(sourceURL))
+
+	if strings.Contains(s, "halodoc") {
+		return strings.Contains(u, "halodoc.com")
+	}
+	if strings.Contains(s, "detik") {
+		return strings.Contains(u, "detik.com")
+	}
+	if strings.Contains(s, "kemenkes") || strings.Contains(s, "kemkes") {
+		return strings.Contains(u, "kemkes.go.id") || strings.Contains(u, "kemenkes.go.id")
+	}
+	if strings.Contains(s, "kompas") {
+		return strings.Contains(u, "kompas.com")
+	}
+	if strings.Contains(s, "medline") {
+		return strings.Contains(u, "medlineplus.gov")
+	}
+
+	// Direct hostname or URL substring match
+	return strings.Contains(u, s) || strings.Contains(s, u)
+}
+
+// handleArticles handles GET (list with optional sorting, source, day, and session filter) and DELETE (delete by unique ID).
 func (s *Server) handleArticles(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, DELETE, OPTIONS")
@@ -710,17 +979,14 @@ func (s *Server) handleArticles(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method == http.MethodDelete {
 		w.Header().Set("Content-Type", "application/json")
-		// 1. Extract ID from path: /api/articles/{id}
 		articleID := strings.TrimPrefix(r.URL.Path, "/api/articles/")
 		articleID = strings.TrimPrefix(articleID, "/api/articles")
 		articleID = strings.Trim(articleID, "/")
 
-		// 2. Fallback to query parameter: ?id=...
 		if articleID == "" {
 			articleID = r.URL.Query().Get("id")
 		}
 
-		// 3. Fallback to JSON request body
 		if articleID == "" && r.Body != nil {
 			var bodyReq struct {
 				ID string `json:"id"`
@@ -770,13 +1036,14 @@ func (s *Server) handleArticles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// GET: Return articles with optional sorting and session/run_id filtering
+	// GET: Return articles with optional sorting and session/run_id/source/day filtering
 	w.Header().Set("Content-Type", "application/json")
 	articles := ctrl.GetArticles()
 
 	runIDFilter := strings.TrimSpace(r.URL.Query().Get("run_id"))
 	sessionFilter := strings.TrimSpace(r.URL.Query().Get("session"))
 	dayFilter := strings.TrimSpace(r.URL.Query().Get("day"))
+	sourceFilter := strings.TrimSpace(r.URL.Query().Get("source"))
 	filterKey := runIDFilter
 	if filterKey == "" {
 		filterKey = sessionFilter
@@ -802,11 +1069,17 @@ func (s *Server) handleArticles(w http.ResponseWriter, r *http.Request) {
 		var filtered []model.Article
 		for _, a := range articles {
 			if strings.EqualFold(a.RunID, actualRunID) || strings.EqualFold(a.RunID, filterKey) || strings.EqualFold(a.CrawlSession, displayName) || strings.EqualFold(a.CrawlSession, filterKey) || runArtIDMap[a.ID] {
-				filtered = append(filtered, a)
+				if sourceFilter == "" || matchesArticleSource(a.SourceURL, sourceFilter) {
+					filtered = append(filtered, a)
+				}
 			}
 		}
 		if len(filtered) == 0 && ctrl.current != nil && (ctrl.current.RunID == actualRunID || ctrl.current.SessionName == filterKey || ctrl.current.DisplayName == filterKey || ctrl.current.DisplayName == displayName) {
-			filtered = ctrl.current.Articles
+			for _, a := range ctrl.current.Articles {
+				if sourceFilter == "" || matchesArticleSource(a.SourceURL, sourceFilter) {
+					filtered = append(filtered, a)
+				}
+			}
 		}
 		articles = filtered
 	} else if dayFilter != "" {
@@ -823,7 +1096,18 @@ func (s *Server) handleArticles(w http.ResponseWriter, r *http.Request) {
 
 		var filtered []model.Article
 		for _, a := range articles {
-			if runIDSet[a.RunID] || runIDSet[a.CrawlSession] || dayArtIDs[a.ID] {
+			matchesDay := runIDSet[a.RunID] || runIDSet[a.CrawlSession] || dayArtIDs[a.ID] || strings.HasPrefix(a.ScrapedAt, dayFilter)
+			if matchesDay {
+				if sourceFilter == "" || matchesArticleSource(a.SourceURL, sourceFilter) {
+					filtered = append(filtered, a)
+				}
+			}
+		}
+		articles = filtered
+	} else if sourceFilter != "" && !strings.EqualFold(sourceFilter, "all") {
+		var filtered []model.Article
+		for _, a := range articles {
+			if matchesArticleSource(a.SourceURL, sourceFilter) {
 				filtered = append(filtered, a)
 			}
 		}
@@ -841,6 +1125,8 @@ func (s *Server) handleArticles(w http.ResponseWriter, r *http.Request) {
 // - /api/download (Export All, default canonical file)
 // - /api/download?run_id=run_... or ?run_id=Run%20%23001 (Export Per Run)
 // - /api/download?day=YYYY-MM-DD (Export Per Day)
+// - /api/download?source=Halodoc (Export Per Source)
+// - /api/download?source=Halodoc&day=YYYY-MM-DD (Export Per Source on specific Day)
 func (s *Server) handleDownloadArticles(w http.ResponseWriter, r *http.Request) {
 	ctrl := GetMedicalCrawlerController()
 	runIDParam := strings.TrimSpace(r.URL.Query().Get("run_id"))
@@ -848,57 +1134,17 @@ func (s *Server) handleDownloadArticles(w http.ResponseWriter, r *http.Request) 
 		runIDParam = strings.TrimSpace(r.URL.Query().Get("session"))
 	}
 	dayParam := strings.TrimSpace(r.URL.Query().Get("day"))
+	sourceParam := strings.TrimSpace(r.URL.Query().Get("source"))
 
-	// Case 1 & 2: Filtered export by Run ID or Day
-	if (runIDParam != "" && !strings.EqualFold(runIDParam, "all")) || dayParam != "" {
+	// Case 1 & 2: Filtered export by Run ID, Day, or Source
+	if (runIDParam != "" && !strings.EqualFold(runIDParam, "all")) || dayParam != "" || (sourceParam != "" && !strings.EqualFold(sourceParam, "all")) {
 		allArticles := ctrl.GetArticles()
 		filtered := make([]model.DiskArticle, 0)
-
-		if runIDParam != "" && !strings.EqualFold(runIDParam, "all") {
-			actualRunID := runIDParam
-			displayName := runIDParam
-			if rObj, found := ctrl.runStorage.GetRunByDisplayName(runIDParam); found {
-				actualRunID = rObj.ID
-				displayName = rObj.DisplayName
-			} else if rObj, found := ctrl.runStorage.GetRun(runIDParam); found {
-				actualRunID = rObj.ID
-				displayName = rObj.DisplayName
-			}
-
-			runArtIDs := ctrl.runStorage.GetArticlesForRun(actualRunID)
-			runArtIDMap := make(map[string]bool)
-			for _, id := range runArtIDs {
-				runArtIDMap[id] = true
-			}
-
-			for _, a := range allArticles {
-				if strings.EqualFold(a.RunID, actualRunID) || strings.EqualFold(a.RunID, runIDParam) || strings.EqualFold(a.CrawlSession, displayName) || strings.EqualFold(a.CrawlSession, runIDParam) || runArtIDMap[a.ID] {
-					filtered = append(filtered, a.ToDiskArticle())
-				}
-			}
-
-			if len(filtered) == 0 && ctrl.current != nil && (ctrl.current.RunID == actualRunID || ctrl.current.SessionName == runIDParam || ctrl.current.DisplayName == displayName) {
-				for _, a := range ctrl.current.Articles {
-					filtered = append(filtered, a.ToDiskArticle())
-				}
-			}
-
-			filename := fmt.Sprintf("articles_%s.json", strings.ReplaceAll(displayName, " ", "_"))
-			encoded, _ := json.MarshalIndent(filtered, "", "  ")
-			encoded = append(encoded, '\n')
-
-			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
-			w.Header().Set("Content-Length", strconv.Itoa(len(encoded)))
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write(encoded)
-			return
-		}
+		runIDSet := make(map[string]bool)
+		dayArtIDs := make(map[string]bool)
 
 		if dayParam != "" {
 			runsOnDay := ctrl.runStorage.GetRunsByDate(dayParam)
-			runIDSet := make(map[string]bool)
-			dayArtIDs := make(map[string]bool)
 			for _, run := range runsOnDay {
 				runIDSet[run.ID] = true
 				runIDSet[run.DisplayName] = true
@@ -906,24 +1152,71 @@ func (s *Server) handleDownloadArticles(w http.ResponseWriter, r *http.Request) 
 					dayArtIDs[aID] = true
 				}
 			}
+		}
 
-			for _, a := range allArticles {
-				if runIDSet[a.RunID] || runIDSet[a.CrawlSession] || dayArtIDs[a.ID] {
-					filtered = append(filtered, a.ToDiskArticle())
+		var actualRunID, displayName string
+		if runIDParam != "" && !strings.EqualFold(runIDParam, "all") {
+			actualRunID = runIDParam
+			displayName = runIDParam
+			if rObj, found := ctrl.runStorage.GetRunByDisplayName(runIDParam); found {
+				actualRunID = rObj.ID
+				displayName = rObj.DisplayName
+			} else if rObj, found := ctrl.runStorage.GetRun(runIDParam); found {
+				actualRunID = rObj.ID
+				displayName = rObj.DisplayName
+			}
+			for _, id := range ctrl.runStorage.GetArticlesForRun(actualRunID) {
+				dayArtIDs[id] = true
+			}
+		}
+
+		for _, a := range allArticles {
+			// Check Run ID filter
+			if runIDParam != "" && !strings.EqualFold(runIDParam, "all") {
+				if !strings.EqualFold(a.RunID, actualRunID) && !strings.EqualFold(a.RunID, runIDParam) && !strings.EqualFold(a.CrawlSession, displayName) && !strings.EqualFold(a.CrawlSession, runIDParam) && !dayArtIDs[a.ID] {
+					continue
 				}
 			}
-
-			filename := fmt.Sprintf("articles_%s.json", dayParam)
-			encoded, _ := json.MarshalIndent(filtered, "", "  ")
-			encoded = append(encoded, '\n')
-
-			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
-			w.Header().Set("Content-Length", strconv.Itoa(len(encoded)))
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write(encoded)
-			return
+			// Check Day filter
+			if dayParam != "" {
+				matchesDay := runIDSet[a.RunID] || runIDSet[a.CrawlSession] || dayArtIDs[a.ID] || strings.HasPrefix(a.ScrapedAt, dayParam)
+				if !matchesDay {
+					continue
+				}
+			}
+			// Check Source filter
+			if sourceParam != "" && !strings.EqualFold(sourceParam, "all") {
+				if !matchesArticleSource(a.SourceURL, sourceParam) {
+					continue
+				}
+			}
+			filtered = append(filtered, a.ToDiskArticle())
 		}
+
+		// Generate a clean download filename
+		filenameParts := []string{"articles"}
+		if sourceParam != "" && !strings.EqualFold(sourceParam, "all") {
+			cleanSrc := strings.ReplaceAll(sourceParam, " ", "_")
+			cleanSrc = strings.ReplaceAll(cleanSrc, "/", "_")
+			filenameParts = append(filenameParts, cleanSrc)
+		}
+		if dayParam != "" {
+			filenameParts = append(filenameParts, dayParam)
+		}
+		if displayName != "" && (sourceParam == "" || strings.EqualFold(sourceParam, "all")) && dayParam == "" {
+			filenameParts = append(filenameParts, strings.ReplaceAll(displayName, " ", "_"))
+		}
+		filename := fmt.Sprintf("%s.json", strings.Join(filenameParts, "_"))
+
+		encoded, _ := json.MarshalIndent(filtered, "", "  ")
+		encoded = append(encoded, '\n')
+
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+		w.Header().Set("Content-Length", strconv.Itoa(len(encoded)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(encoded)
+		return
 	}
 
 	// Case 3: Export All (Default canonical output)
@@ -938,7 +1231,7 @@ func (s *Server) handleDownloadArticles(w http.ResponseWriter, r *http.Request) 
 		}
 		encoded, errMarshal := json.MarshalIndent(diskArts, "", "  ")
 		if errMarshal != nil {
-			http.Error(w, "no articles available to download", http.StatusNotFound)
+			writeJSONError(w, "no articles available to download", http.StatusNotFound)
 			return
 		}
 		data = append(encoded, '\n')
@@ -972,6 +1265,10 @@ func (ctrl *MedicalCrawlerController) StartCrawl(req CrawlRequest) (*CrawlStatus
 		if !alreadyArchived {
 			ctrl.sessionHistory = append(ctrl.sessionHistory, ctrl.current)
 		}
+	}
+
+	if ctrl.paraphraser != nil {
+		ctrl.paraphraser.ResetProcessedCount()
 	}
 
 	trigger := req.Trigger
@@ -1019,7 +1316,7 @@ func (ctrl *MedicalCrawlerController) StartCrawl(req CrawlRequest) (*CrawlStatus
 	} else {
 		limit = req.Limit
 		if limit <= 0 {
-			limit = 20
+			limit = config.GetInt("CRAWLER_DEFAULT_LIMIT", 20)
 		}
 		articlesPerSource = 0 // Manual limit mode
 	}
@@ -1091,16 +1388,29 @@ func (ctrl *MedicalCrawlerController) StartCrawl(req CrawlRequest) (*CrawlStatus
 	}
 	ctrl.current = session
 
-	ctx, cancel := context.WithCancel(context.Background())
+	crawlTimeoutSec := config.GetInt("CRAWLER_TIMEOUT_SECONDS", 0)
+	var ctx context.Context
+	var cancel context.CancelFunc
+	if crawlTimeoutSec <= 0 {
+		ctx, cancel = context.WithCancel(context.Background())
+		log.Println("[CRAWLER] Batas waktu sesi crawl: INFINITY / TANPA BATAS (No Timeout)")
+	} else {
+		// Enforce at least 2 hours (7200s) if configured less than 2 hours
+		if crawlTimeoutSec < 7200 {
+			crawlTimeoutSec = 7200
+		}
+		ctx, cancel = context.WithTimeout(context.Background(), time.Duration(crawlTimeoutSec)*time.Second)
+		log.Printf("[CRAWLER] Batas waktu sesi crawl: %d detik (%.1f jam)\n", crawlTimeoutSec, float64(crawlTimeoutSec)/3600.0)
+	}
 	ctrl.cancelFunc = cancel
 	ctrl.mu.Unlock()
 
-	go ctrl.runCrawl(ctx, session, crawlRun, cronRunID, isMultiSource)
+	go ctrl.runCrawl(ctx, session, crawlRun, cronRunID, isMultiSource, crawlTimeoutSec)
 
 	return session, nil
 }
 
-func (ctrl *MedicalCrawlerController) runCrawl(ctx context.Context, session *CrawlStatusResponse, crawlRun *model.CrawlRun, cronRunID string, isMultiSource bool) {
+func (ctrl *MedicalCrawlerController) runCrawl(ctx context.Context, session *CrawlStatusResponse, crawlRun *model.CrawlRun, cronRunID string, isMultiSource bool, crawlTimeoutSec int) {
 	if session.ArticlesPerSource > 0 && (session.Source == "all" || session.Source == "") {
 		fmt.Println("[CRON] Starting daily scraping...")
 	}
@@ -1129,7 +1439,8 @@ func (ctrl *MedicalCrawlerController) runCrawl(ctx context.Context, session *Cra
 		return
 	}
 
-	dedup := cleaner.NewDeduplicator(0.85)
+	dedupThreshold := config.GetFloat64("DEDUP_THRESHOLD", config.GetFloat64("DEDUP_SIMILARITY_THRESHOLD", 0.85))
+	dedup := cleaner.NewDeduplicator(dedupThreshold)
 	existingArts := storage.GetAll()
 	for _, ea := range existingArts {
 		_ = dedup.CheckArticle(&ea, ea.SourceURL)
@@ -1483,6 +1794,42 @@ func (ctrl *MedicalCrawlerController) runCrawl(ctx context.Context, session *Cra
 					}
 					cleanArt.RunID = runIDToRecord
 
+					log.Printf("[SCRAPE] Article scraped successfully: %s", cleanArt.Title)
+
+					// Paraphrase Title & Content via LLM API if enabled
+					if ctrl.paraphraser != nil && ctrl.paraphraser.IsEnabled() {
+						log.Printf("[PARAPHRASE] Processing article: %s", cleanArt.Title)
+						paraphrasedArt, errPara := ctrl.paraphraser.ParaphraseArticle(ctx, cleanArt)
+						if errPara != nil {
+							log.Printf("[PARAPHRASE] Processing failed: %v", errPara)
+							ctrl.mu.Lock()
+							stat.Failed++
+							session.TotalFailed++
+							if crawlRun != nil {
+								crawlRun.TotalFailed++
+								crawlRun.SourceStats[src.name] = stat
+							}
+							if currentSourceRun != nil {
+								currentSourceRun.TotalFailed = stat.Failed
+								currentSourceRun.InvalidArticles = stat.Failed
+							}
+							session.SourceStats[src.name] = stat
+							ctrl.mu.Unlock()
+							continue
+						}
+						log.Printf("[PARAPHRASE] Completed: %s", paraphrasedArt.Title)
+						cleanArt = paraphrasedArt
+					}
+
+					// Stage 2: AI Image Generation from Paraphrased Title if enabled
+					if ctrl.imageGenerator != nil {
+						if ctrl.imageGenerator.IsEnabled() {
+							log.Printf("[IMAGE] Starting AI image generation...")
+							log.Printf("[IMAGE] Using paraphrased title: %s", cleanArt.Title)
+						}
+						cleanArt = ctrl.imageGenerator.ProcessArticle(ctx, cleanArt)
+					}
+
 					isNew, _ := storage.SaveWithResult(*cleanArt)
 					if !isNew {
 						ctrl.mu.Lock()
@@ -1500,6 +1847,8 @@ func (ctrl *MedicalCrawlerController) runCrawl(ctx context.Context, session *Cra
 						ctrl.mu.Unlock()
 						continue
 					}
+
+					log.Printf("[ARTICLE] Final article saved: %s | Image: %s", cleanArt.ID, cleanArt.Image)
 
 					_ = ctrl.runStorage.RecordArticleRun(runIDToRecord, cleanArt.ID)
 
@@ -1617,7 +1966,11 @@ func (ctrl *MedicalCrawlerController) runCrawl(ctx context.Context, session *Cra
 
 	if ctx.Err() != nil {
 		session.Status = "Failed"
-		session.ErrorMessage = "crawl canceled by user"
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			session.ErrorMessage = fmt.Sprintf("crawl session timed out (batas waktu %d detik / %.1f jam tercapai)", crawlTimeoutSec, float64(crawlTimeoutSec)/3600.0)
+		} else {
+			session.ErrorMessage = "crawl canceled by user"
+		}
 		if crawlRun != nil {
 			crawlRun.Status = model.RunStatusStopped
 			crawlRun.ErrorMessage = session.ErrorMessage
@@ -1868,6 +2221,11 @@ func (ctrl *MedicalCrawlerController) DeleteArticle(id string) (bool, error) {
 	ctrl.mu.Lock()
 	defer ctrl.mu.Unlock()
 
+	// Prevent race condition or overwriting if crawl is currently writing to storage
+	if ctrl.current != nil && ctrl.current.Status == "Running" {
+		return false, fmt.Errorf("tidak dapat menghapus artikel saat proses crawling sedang berjalan")
+	}
+
 	// Load existing articles
 	arts, err := crawler.ReadArticlesJSON(ctrl.outputPath)
 	if err != nil {
@@ -1900,6 +2258,10 @@ func (ctrl *MedicalCrawlerController) DeleteArticle(id string) (bool, error) {
 	updated = append(updated, arts[targetIdx+1:]...)
 
 	delete(ctrl.articleSessionMap, id)
+	delete(ctrl.articleRunMap, id)
+	if ctrl.runStorage != nil {
+		ctrl.runStorage.DeleteArticle(id)
+	}
 
 	diskItems := make([]model.DiskArticle, len(updated))
 	for i, a := range updated {

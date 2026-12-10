@@ -32,6 +32,7 @@ COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=builder /etc/passwd /etc/passwd
 COPY --from=builder /etc/group /etc/group
 
+RUN mkdir -p /app && chown appuser:appgroup /app
 WORKDIR /app
 
 # Copy compiled binary, frontend assets, and initialized runtime directories
@@ -45,14 +46,14 @@ EXPOSE 8081
 
 # Environment defaults
 ENV PORT=8081
+ENV HOST=0.0.0.0
 ENV TZ=Asia/Jakarta
+ENV PARAPHRASE_WORKERS=1
 
-# Healthcheck targeting system status endpoint using Alpine's built-in wget
+# Healthcheck dynamically targets the configured PORT
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget -q --spider http://127.0.0.1:8081/api/system/status || exit 1
+  CMD /bin/sh -c "wget -q --spider http://127.0.0.1:\${PORT:-8081}/api/system/status || exit 1"
 
-# Entry point starts the server
+# Entry point starts the server (CMD is empty to allow dynamic ENV without CLI flag override)
 ENTRYPOINT ["/app/server"]
-CMD ["-port", "8081", "-host", "0.0.0.0", "-web-dir", "web", "-output-dir", "output"]
-
-
+CMD []

@@ -1,0 +1,72 @@
+[
+  {
+    "title": "Kenali Gejala Stroke dan Kapan Harus ke Rumah Sakit",
+    "brief": {
+      "main_topic": "Stroke symptom recognition and emergency decision-making",
+      "main_subject": "a middle-aged man's face with sudden one-sided facial droop (asymmetric facial paralysis)",
+      "main_action": "experiencing a visible stroke warning sign while time pressure builds toward seeking emergency care",
+      "context": "health-awareness scene emphasizing self-detection of symptoms at home before rushing to the ER",
+      "supporting_elements": "glowing alert markers around the drooping side of the face, a large clock face fading into the background symbolizing 'golden time', a weakened hanging arm hinted at the edge of frame",
+      "avoid": "generic doctor, stethoscope, hospital building, pills, IV drip, medical cross, plain brain diagram, ambulance",
+      "visual_direction": "Use a tight split-face portrait composition: one half of the face normal and relaxed, the other half clearly sagging with a drooping mouth corner and lowered eyelid. Keep the palette clinical but warm (soft teal and coral accents). The clock should be subtle background symbolism, not dominant. No hospital interior.",
+      "final_prompt_scene": "a dramatic close-up split portrait of a middle-aged Asian man's face with the left side visibly drooping from facial paralysis, glowing coral warning markers tracing the asymmetry line down his cheek, a soft translucent clock face dissolving in the dark teal background symbolizing critical golden-hour urgency, his weak hand loosely gripping the edge of a doorway"
+    },
+    "final_prompt": "pure flat 2D icon about a dramatic close-up split portrait of a middle-aged Asian man's face with the left side visibly drooping from facial paralysis, glowing coral warning markers tracing the asymmetry line down his cheek, a soft translucent clock face dissolving in the dark teal background symbolizing critical golden-hour urgency, his weak hand loosely gripping the edge of a doorway, single main focal object, maximum 2 objects, minimal composition, absolutely no clutter, completely solid colors, pure white background, pure flat lighting, edgeless flat shapes, minimalist corporate vector style, no black outlines, smooth geometric shapes, precise realistic flat proportions, masterpiece, high quality, 2d vector art, no text, no letters, no words, no gradients, no shadows, no 3D effects"
+  },
+  {
+    "title": "Bahaya Mengonsumsi Makanan Tinggi Garam Setiap Hari",
+    "brief": {
+      "main_topic": "Health dangers of eating high-salt foods every day",
+      "main_subject": "an oversized tilted glass salt shaker pouring a dense avalanche of coarse white salt crystals onto a table of everyday salty foods (steaming cup noodles, chips, canned goods)",
+      "main_action": "burying and slowly smothering the food under an ever-growing mound of salt",
+      "context": "a dark moody tabletop scene representing daily eating habits repeated without pause",
+      "supporting_elements": "wisps of steam escaping from the half-buried noodles, scattered glistening crystals across the table, a faint coral-red warning glow rimming the salt mound suggesting hidden harm",
+      "avoid": "generic doctor, generic hospital, stethoscope, pills, medical cross, blood pressure cuff, clocks or hourglasses, split-face portraits, human figures",
+      "visual_direction": "Use a dramatic low-angle close-up with strong contrast: brilliant white salt against deep charcoal-teal shadows so the salt feels overwhelming and suffocating rather than appetizing. Crystals should look sharp and glittering, almost invasive, like a slow flood consuming the meal.",
+      "final_prompt_scene": "an oversized tilted glass salt shaker pouring a dense avalanche of coarse white salt crystals over a dark table of everyday salty foods \u2014 a steaming cup of instant noodles, golden chips and canned goods \u2014 the meal half-buried in a growing glittering salt mound with a faint coral-red warning glow"
+    },
+    "final_prompt": "pure flat 2D icon about an oversized tilted glass salt shaker pouring a dense avalanche of coarse white salt crystals over a dark table of everyday salty foods \u2014 a steaming cup of instant noodles, golden chips and canned goods \u2014 the meal half-buried in a growing glittering salt mound with a faint coral-red warning glow, single main focal object, maximum 2 objects, minimal composition, absolutely no clutter, completely solid colors, pure white background, pure flat lighting, edgeless flat shapes, minimalist corporate vector style, no black outlines, smooth geometric shapes, precise realistic flat proportions, masterpiece, high quality, 2d vector art, no text, no letters, no words, no gradients, no shadows, no 3D effects"
+  },
+  {
+    "title": "Manfaat Berjalan Kaki Setiap Hari",
+    "brief": {
+      "main_topic": "Health benefits of walking every day",
+      "main_subject": "a pair of legs in comfortable sportswear and worn-in sneakers captured mid-stride on a park path",
+      "main_action": "walking briskly and steadily, each step leaving a softly glowing golden footprint behind",
+      "context": "a quiet tree-lined park path at early morning golden hour, with gentle mist and dew on the grass",
+      "supporting_elements": "a continuous trail of luminous footprints curving into the distance symbolizing daily consistency, warm sunbeams filtering through the trees, faint green leaves framing the top of the frame, the footprint trail subtly converging into an upward-rising line suggesting improving health",
+      "avoid": "generic doctor, hospital, stethoscope, pills, medical cross, close-up face portraits, drooping facial imagery, salt shakers, food and drink items, gym equipment, treadmill scenes, smartwatch UI overlays",
+      "visual_direction": "Use a ground-level low-angle composition centered on the rhythm of moving legs and shoes rather than faces or objects, with the glowing footprint trail as the visual metaphor for accumulated daily benefit. Employ a warm, hopeful palette of amber sunlight and fresh greens to contrast sharply with darker clinical or warning-toned visuals.",
+      "final_prompt_scene": "a low-angle view of a person's legs in sneakers walking briskly along a misty sunrise park path, leaving a trail of softly glowing golden footprints that curve away into the distance between dewy grass and trees"
+    },
+    "final_prompt": "pure flat 2D icon about a low-angle view of a person's legs in sneakers walking briskly along a misty sunrise park path, leaving a trail of softly glowing golden footprints that curve away into the distance between dewy grass and trees, single main focal object, maximum 2 objects, minimal composition, absolutely no clutter, completely solid colors, pure white background, pure flat lighting, edgeless flat shapes, minimalist corporate vector style, no black outlines, smooth geometric shapes, precise realistic flat proportions, masterpiece, high quality, 2d vector art, no text, no letters, no words, no gradients, no shadows, no 3D effects"
+  },
+  {
+    "title": "13 Cara Melindungi Anak dari Paparan Abu Vulkanik",
+    "brief": {
+      "main_topic": "Protecting children from volcanic ash exposure",
+      "main_subject": "a small child wearing a white protective mask and clear safety goggles, standing beneath a large translucent umbrella-dome",
+      "main_action": "sheltering peacefully while dense gray volcanic ash drifts and settles all around the protective barrier",
+      "context": "an outdoor neighborhood scene during an active ashfall, hazy darkened sky, a distant volcano silhouette on the horizon with a faint warm orange eruption glow",
+      "supporting_elements": "suspended gray ash flakes floating mid-air, thin ash dust coating the ground beyond the dome, a visibly clean bright circle of ground directly under the child, soft warm rim-light from the volcano contrasting the cool gray atmosphere",
+      "avoid": "generic doctor, generic hospital, pills, stethoscope, medical cross, adult face close-up portraits, food or dining scenes, walking legs on a park path, clock imagery",
+      "visual_direction": "centered composition with the child as the emotional focal point; use the contrast between the warm volcanic glow on the horizon and the cool gray ashfall to frame hope versus hazard; the transparent dome must read clearly as layered protection (mask + goggles + shield); mood should feel calm and reassuring, not frightening; slightly elevated three-quarter angle to show both the child and the ash-covered surroundings",
+      "final_prompt_scene": "a small child in a white protective mask and clear goggles calmly sheltered under a large translucent umbrella-dome while gray volcanic ash drifts down around it, a clean bright circle of ground beneath the shield contrasting the dusty surroundings, distant erupting volcano with faint orange glow on a hazy horizon"
+    },
+    "final_prompt": "pure flat 2D icon about a small child in a white protective mask and clear goggles calmly sheltered under a large translucent umbrella-dome while gray volcanic ash drifts down around it, a clean bright circle of ground beneath the shield contrasting the dusty surroundings, distant erupting volcano with faint orange glow on a hazy horizon, single main focal object, maximum 2 objects, minimal composition, absolutely no clutter, completely solid colors, pure white background, pure flat lighting, edgeless flat shapes, minimalist corporate vector style, no black outlines, smooth geometric shapes, precise realistic flat proportions, masterpiece, high quality, 2d vector art, no text, no letters, no words, no gradients, no shadows, no 3D effects"
+  },
+  {
+    "title": "Dampak Buruk Polusi Udara Terhadap Fungsi Paru-paru Jangka Panjang",
+    "brief": {
+      "main_topic": "Long-term damage of air pollution on lung function",
+      "main_subject": "a giant translucent glass sculpture of human lungs functioning like an hourglass",
+      "main_action": "fine dark soot and particulate matter streaming in through the bronchial openings and slowly settling as black sediment that accumulates in the lower lobes, with faint etched year-lines creeping up the glass marking years of exposure",
+      "context": "an outdoor hazy urban environment at dusk, with a blurred industrial skyline dissolving into gray-brown smog behind the sculpture",
+      "supporting_elements": "floating PM2.5 specks catching dim ambient light, thin laboratory-style measurement graduations etched on the glass, one clean shaft of light passing through the still-clear upper lobe to contrast the darkened saturated lower lobe, subtle amber-grey warning glow around the sediment line",
+      "avoid": "generic doctor, hospital, stethoscope, pills, medical cross, person wearing a face mask, umbrella or protective dome shield, glowing footprints, salt shaker, close-up human face portrait, erupting volcano",
+      "visual_direction": "conceptual still-life metaphor emphasizing gradual accumulation over time rather than sudden illness; cool desaturated teal-gray palette with a single warm amber accent; cinematic side lighting, shallow depth of field, hyper-detailed glass and particle textures",
+      "final_prompt_scene": "a giant translucent glass sculpture of human lungs standing in hazy smoggy city air, fine dark soot particles streaming into the bronchial tubes and piling up as black sediment in the lower lobes, faint etched year-lines climbing the glass like a measuring vessel, blurred industrial skyline dissolving in gray haze behind"
+    },
+    "final_prompt": "pure flat 2D icon about a giant translucent glass sculpture of human lungs standing in hazy smoggy city air, fine dark soot particles streaming into the bronchial tubes and piling up as black sediment in the lower lobes, faint etched year-lines climbing the glass like a measuring vessel, blurred industrial skyline dissolving in gray haze behind, single main focal object, maximum 2 objects, minimal composition, absolutely no clutter, completely solid colors, pure white background, pure flat lighting, edgeless flat shapes, minimalist corporate vector style, no black outlines, smooth geometric shapes, precise realistic flat proportions, masterpiece, high quality, 2d vector art, no text, no letters, no words, no gradients, no shadows, no 3D effects"
+  }
+]

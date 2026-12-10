@@ -22,13 +22,12 @@ func TestRegistry_DefaultSeedingAndPersistence(t *testing.T) {
 	reg := source.NewRegistry(storagePath)
 	sources := reg.GetSources()
 
-	if len(sources) != 4 {
-		t.Fatalf("expected 4 default sources, got %d: %v", len(sources), sources)
+	if len(sources) != 3 {
+		t.Fatalf("expected 3 default sources, got %d: %v", len(sources), sources)
 	}
 
 	expectedDefaults := []string{
 		"https://www.halodoc.com/artikel",
-		"https://ayosehat.kemkes.go.id/topik-az",
 		"https://health.detik.com",
 		"https://health.kompas.com/",
 	}
@@ -46,7 +45,7 @@ func TestRegistry_DefaultSeedingAndPersistence(t *testing.T) {
 	// 3. Reload from disk
 	regReloaded := source.NewRegistry(storagePath)
 	reloadedSources := regReloaded.GetSources()
-	if len(reloadedSources) != 4 {
+	if len(reloadedSources) != 3 {
 		t.Errorf("reloaded sources count mismatch: got %d", len(reloadedSources))
 	}
 }
@@ -93,8 +92,8 @@ func TestRegistry_AddAndDeleteSource(t *testing.T) {
 	}
 
 	sources := reg.GetSources()
-	if len(sources) != 5 {
-		t.Fatalf("expected 5 sources after add, got %d", len(sources))
+	if len(sources) != 4 {
+		t.Fatalf("expected 4 sources after add, got %d", len(sources))
 	}
 
 	found := false
@@ -119,8 +118,8 @@ func TestRegistry_AddAndDeleteSource(t *testing.T) {
 	}
 
 	sourcesAfterDelete := reg.GetSources()
-	if len(sourcesAfterDelete) != 4 {
-		t.Errorf("expected 4 sources after delete, got %d", len(sourcesAfterDelete))
+	if len(sourcesAfterDelete) != 3 {
+		t.Errorf("expected 3 sources after delete, got %d", len(sourcesAfterDelete))
 	}
 
 	// Delete non-existent
@@ -128,3 +127,46 @@ func TestRegistry_AddAndDeleteSource(t *testing.T) {
 		t.Errorf("expected error deleting non-existent source, got nil")
 	}
 }
+
+func TestRegistry_DeletedDefaultDoesNotResurrectOnRestart(t *testing.T) {
+	tempDir, err := os.MkdirTemp("", "registry_restart_*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	storagePath := filepath.Join(tempDir, "trusted_sources.json")
+
+	// 1. First initialization creates 3 default sources
+	reg1 := source.NewRegistry(storagePath)
+	initialSources := reg1.GetSources()
+	if len(initialSources) != 3 {
+		t.Fatalf("expected 3 default sources initially, got %d", len(initialSources))
+	}
+
+	// 2. User deletes one of the default sources (e.g. detik)
+	targetToDelete := "https://health.detik.com"
+	if err := reg1.DeleteSource(targetToDelete); err != nil {
+		t.Fatalf("failed to delete source %s: %v", targetToDelete, err)
+	}
+
+	sourcesAfterDelete := reg1.GetSources()
+	if len(sourcesAfterDelete) != 2 {
+		t.Fatalf("expected 2 sources after delete, got %d", len(sourcesAfterDelete))
+	}
+
+	// 3. Simulate container or application restart by creating a new Registry on same storage path
+	regRestarted := source.NewRegistry(storagePath)
+	restartedSources := regRestarted.GetSources()
+
+	if len(restartedSources) != 2 {
+		t.Fatalf("expected 2 sources after restart, but got %d: %v (deleted source resurrected!)", len(restartedSources), restartedSources)
+	}
+
+	for _, s := range restartedSources {
+		if strings.EqualFold(strings.TrimRight(s, "/"), strings.TrimRight(targetToDelete, "/")) {
+			t.Errorf("deleted source %s was resurrected upon restart", targetToDelete)
+		}
+	}
+}
+

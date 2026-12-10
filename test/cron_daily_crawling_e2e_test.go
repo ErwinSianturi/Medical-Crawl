@@ -2,6 +2,7 @@ package test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,9 +18,41 @@ import (
 	"maps-scraper/pkg/api"
 	"maps-scraper/pkg/crawler"
 	"maps-scraper/pkg/model"
+	"maps-scraper/pkg/paraphrase"
 	"maps-scraper/pkg/scheduler"
 	"maps-scraper/pkg/source"
 )
+
+type mockFastParaphraser struct{}
+
+func (m *mockFastParaphraser) IsEnabled() bool        { return true }
+func (m *mockFastParaphraser) GetTestLimit() int     { return 0 }
+func (m *mockFastParaphraser) CanProcessMore() bool  { return true }
+func (m *mockFastParaphraser) ResetProcessedCount() {}
+func (m *mockFastParaphraser) GetStats() paraphrase.ParaphraseStats {
+	return paraphrase.ParaphraseStats{}
+}
+func (m *mockFastParaphraser) ParaphraseBatch(ctx context.Context, articles []*model.Article) ([]*model.Article, []error) {
+	res := make([]*model.Article, len(articles))
+	for i, a := range articles {
+		r, _ := m.ParaphraseArticle(ctx, a)
+		res[i] = r
+	}
+	return res, nil
+}
+func (m *mockFastParaphraser) ParaphraseArticleWithWorker(ctx context.Context, workerID int, art *model.Article) (*model.Article, error) {
+	return m.ParaphraseArticle(ctx, art)
+}
+func (m *mockFastParaphraser) ParaphraseArticle(ctx context.Context, art *model.Article) (*model.Article, error) {
+	if art == nil {
+		return nil, nil
+	}
+	paraphrased := *art
+	if !strings.HasPrefix(art.Title, "Paraphrased: ") {
+		paraphrased.Title = "Paraphrased: " + art.Title
+	}
+	return &paraphrased, nil
+}
 
 // TestE2E_CronDailyCrawling verifies the end-to-end automated daily CRON crawling system:
 // 1. Scheduler Timing & Calculation
@@ -60,6 +93,10 @@ func TestE2E_CronDailyCrawling(t *testing.T) {
 	defer ts.Close()
 
 	client := &http.Client{Timeout: 45 * time.Second}
+
+	ctrl := api.GetMedicalCrawlerController()
+	ctrl.Stop()
+	ctrl.SetParaphraser(&mockFastParaphraser{})
 
 	var latestCrawledArticles []model.Article
 

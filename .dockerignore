@@ -1,4 +1,4 @@
-﻿.git
+.git
 .gitignore
 *.exe
 *.bat
@@ -10,4 +10,5 @@ faktor_kanker.html
 halodoc_artikel.html
 test_detik_req.json
 .env
+.env.*
 docker-compose*.override.yml

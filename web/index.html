@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Medical Article Crawler — Trusted Health Intelligence</title>
 
-  <!-- Tailwind CSS & Inter Font -->
+  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -19,6 +19,7 @@
               500: '#10b981',
               600: '#059669',
               700: '#047857',
+              800: '#065f46',
               900: '#064e3b',
             }
           }
@@ -26,467 +27,1012 @@
       }
     }
   </script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
-  <style>
-    body { font-family: 'Inter', sans-serif; }
-    .font-mono { font-family: 'JetBrains Mono', monospace; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #f1f5f9; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-    .line-clamp-3 {
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-  </style>
+  <!-- Custom CSS Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
 
-  <!-- TOP HEADER -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center shadow-md shadow-emerald-500/20 text-white">
-          <i data-lucide="activity" class="w-6 h-6"></i>
-        </div>
-        <div>
-          <div class="flex items-center space-x-2">
-            <h1 class="font-bold text-lg text-slate-900 tracking-tight">Medical Article Crawler</h1>
-            <span class="px-2 py-0.5 text-[11px] font-semibold bg-emerald-100 text-emerald-800 rounded-full">v2.0 Clean JSON</span>
+  <!-- ========================================== -->
+  <!-- TOP APP HEADER -->
+  <!-- ========================================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="h-16 flex items-center justify-between">
+        
+        <!-- App Brand Logo & Title -->
+        <div class="flex items-center space-x-3 cursor-pointer" onclick="switchTab('dashboard')">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center shadow-md shadow-emerald-600/20 text-white flex-shrink-0">
+            <i data-lucide="activity" class="w-6 h-6"></i>
           </div>
-          <p class="text-xs text-slate-500">Authoritative health knowledge collector from approved medical sources</p>
+          <div>
+            <div class="flex items-center space-x-2">
+              <h1 class="font-bold text-base sm:text-lg text-slate-900 tracking-tight">Medical Article Crawler</h1>
+              <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-200">v2.0 Clean JSON</span>
+            </div>
+            <p class="text-[11px] text-slate-500 hidden sm:block">Authoritative health knowledge collector from approved medical sources</p>
+          </div>
         </div>
+
+        <!-- Top Status Indicators & Quick Actions -->
+        <div class="flex items-center space-x-3">
+          <!-- Active Sources Badge -->
+          <div class="hidden md:flex items-center space-x-2">
+            <button
+              type="button"
+              onclick="switchTab('sources')"
+              id="header-sources-count"
+              class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
+              title="Kelola Sumber Terpercaya"
+            >
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 mr-1.5 text-emerald-600"></i> Memuat sumber...
+            </button>
+          </div>
+
+          <!-- Quick JSON Export Dropdown / Button -->
+          <a
+            href="/api/download"
+            download="articles.json"
+            class="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-xs transition"
+            title="Download full articles.json dataset"
+          >
+            <i data-lucide="download" class="w-3.5 h-3.5 mr-1.5 text-emerald-400"></i>
+            <span class="hidden sm:inline">Export articles.json</span>
+            <span class="sm:hidden">Export</span>
+          </a>
+        </div>
+
       </div>
 
-      <!-- Dynamic Trusted Sources Badge Count -->
-      <div class="hidden md:flex items-center space-x-2">
-        <span class="text-xs font-medium text-slate-500">Active Sources:</span>
-        <span id="header-sources-count" class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          <i data-lucide="shield-check" class="w-3.5 h-3.5 mr-1 text-emerald-600"></i> Loading sources...
-        </span>
-      </div>
+      <!-- MAIN TAB NAVIGATION BAR -->
+      <nav class="flex items-center space-x-1 sm:space-x-2 border-t border-slate-100 py-1.5 overflow-x-auto" aria-label="Main Navigation">
+        <button
+          type="button"
+          data-tab="dashboard"
+          onclick="switchTab('dashboard')"
+          class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center whitespace-nowrap active text-emerald-700 bg-emerald-50 border border-emerald-200"
+        >
+          <i data-lucide="layout-dashboard" class="w-4 h-4 mr-2"></i>
+          Dashboard & Live Crawl
+        </button>
+
+        <button
+          type="button"
+          data-tab="articles"
+          onclick="switchTab('articles')"
+          class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center whitespace-nowrap text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent"
+        >
+          <i data-lucide="book-open" class="w-4 h-4 mr-2"></i>
+          Katalog Artikel
+          <span id="catalog-total-badge" class="ml-2 px-2 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="history"
+          onclick="switchTab('history')"
+          class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center whitespace-nowrap text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent"
+        >
+          <i data-lucide="history" class="w-4 h-4 mr-2"></i>
+          History & Scheduler
+        </button>
+
+        <button
+          type="button"
+          data-tab="sources"
+          onclick="switchTab('sources')"
+          class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center whitespace-nowrap text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent"
+        >
+          <i data-lucide="shield-check" class="w-4 h-4 mr-2"></i>
+          Trusted Sources
+        </button>
+
+        <button
+          type="button"
+          data-tab="settings"
+          onclick="switchTab('settings')"
+          class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center whitespace-nowrap text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent"
+        >
+          <i data-lucide="settings" class="w-4 h-4 mr-2"></i>
+          Settings
+        </button>
+      </nav>
+
     </div>
   </header>
 
-  <!-- MAIN CONTAINER -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-6">
+  <!-- ========================================== -->
+  <!-- MAIN APP CONTAINER -->
+  <!-- ========================================== -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
 
-    <!-- TRUSTED SOURCES MANAGEMENT SECTION -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div>
-          <h2 class="text-base font-semibold text-slate-900 flex items-center">
-            <i data-lucide="shield-check" class="w-5 h-5 mr-2 text-emerald-600"></i>
-            Trusted Sources
-          </h2>
-          <p class="text-xs text-slate-500">Kelola daftar URL sumber artikel medis resmi dan terpercaya yang digunakan oleh crawler.</p>
-        </div>
-        <button
-          type="button"
-          onclick="toggleAddSourceForm()"
-          id="btn-toggle-add-source"
-          class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition"
-        >
-          <i data-lucide="plus" class="w-4 h-4 mr-1.5"></i>
-          + Add Trusted Source
-        </button>
-      </div>
+    <!-- ========================================== -->
+    <!-- TAB 1: DASHBOARD & LIVE CRAWL -->
+    <!-- ========================================== -->
+    <section id="tab-dashboard" class="space-y-6" aria-labelledby="dashboard-heading">
+      <h2 id="dashboard-heading" class="sr-only">Dashboard and Live Crawl</h2>
 
-      <!-- Add Source Form -->
-      <div id="add-source-container" class="hidden p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-        <form id="add-source-form" onsubmit="handleAddSource(event)" class="flex flex-col sm:flex-row gap-3">
-          <div class="flex-1 relative">
-            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-              <i data-lucide="link" class="w-4 h-4"></i>
-            </div>
-            <input
-              type="text"
-              id="new-source-url"
-              placeholder="https://www.halodoc.com/artikel"
-              required
-              class="block w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
-            />
-          </div>
-          <button
-            type="submit"
-            id="btn-submit-add-source"
-            class="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition flex items-center justify-center shadow-sm"
-          >
-            <i data-lucide="plus-circle" class="w-4 h-4 mr-1.5"></i>
-            Add Source
-          </button>
-        </form>
-        <div id="source-error-banner" class="hidden p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center">
-          <i data-lucide="alert-triangle" class="w-4 h-4 mr-2 text-rose-600 flex-shrink-0"></i>
-          <span id="source-error-text"></span>
-        </div>
-        <p class="text-[11px] text-slate-500">
-          * Masukkan <strong>URL lengkap</strong> diawali dengan <code class="font-mono bg-white px-1 border rounded text-slate-800">http://</code> atau <code class="font-mono bg-white px-1 border rounded text-slate-800">https://</code>. Nama biasa tanpa scheme (seperti "Halodoc" atau "halodoc.com") akan ditolak oleh sistem.
-        </p>
-      </div>
-
-      <!-- Active Sources Table -->
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider bg-slate-50/50">
-              <th class="py-2.5 px-3">Sumber Terpercaya</th>
-              <th class="py-2.5 px-3">URL Sumber Lengkap</th>
-              <th class="py-2.5 px-3 text-center">Status</th>
-              <th class="py-2.5 px-3 text-right">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="sources-table-body" class="divide-y divide-slate-100 text-xs">
-            <!-- Dynamically injected via loadSources() -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- CRAWLER CONFIGURATION CARD -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <h2 class="text-base font-semibold text-slate-900 mb-4 flex items-center">
-        <i data-lucide="sliders" class="w-5 h-5 mr-2 text-emerald-600"></i>
-        Crawler Configuration
-      </h2>
-
-      <form id="crawl-form" onsubmit="handleStartCrawl(event)" class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-          
-          <!-- Trusted Source Dropdown (Dynamically Populated) -->
-          <div class="md:col-span-8 space-y-1.5">
-            <label for="source-select" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-              Trusted Source URL
-            </label>
-            <div class="relative rounded-lg shadow-sm">
-              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                <i data-lucide="shield" class="w-4 h-4"></i>
-              </div>
-              <select
-                id="source-select"
-                class="block w-full pl-10 pr-8 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white transition truncate"
-              >
-                <option value="all">Memuat sumber aktif...</option>
-              </select>
-            </div>
-            <p class="text-[11px] text-slate-400">Otomatis membaca daftar URL aktif di atas (tanpa hardcode). Crawl mencakup semua topik medis.</p>
-          </div>
-
-          <!-- Article Limit -->
-          <div class="md:col-span-4 space-y-1.5">
-            <label for="limit-input" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-              Article Limit
-            </label>
-            <div class="relative rounded-lg shadow-sm">
-              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                <i data-lucide="hash" class="w-4 h-4"></i>
-              </div>
-              <input
-                type="number"
-                id="limit-input"
-                value="20"
-                min="1"
-                max="100"
-                required
-                class="block w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white transition"
-              />
-            </div>
-            <p class="text-[11px] text-slate-400">Target unique articles (max 100).</p>
-          </div>
-
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="pt-3 flex items-center justify-between border-t border-slate-100">
-          <div class="text-xs text-slate-500 flex items-center">
-            <i data-lucide="info" class="w-3.5 h-3.5 mr-1.5 text-slate-400"></i>
-            Articles pass through deduplication, sanitization, and deterministic category classification.
-          </div>
-          <div class="flex items-center space-x-3">
-            <button
-              type="button"
-              id="btn-stop"
-              onclick="handleStopCrawl()"
-              class="hidden px-4 py-2.5 text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition items-center shadow-sm"
-            >
-              <i data-lucide="square" class="w-4 h-4 mr-2"></i> Stop
-            </button>
-            <button
-              type="submit"
-              id="btn-start"
-              class="px-6 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition flex items-center shadow-sm shadow-emerald-600/30"
-            >
-              <i data-lucide="play" class="w-4 h-4 mr-2"></i>
-              <span id="btn-start-label">Start Crawl</span>
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-
-    <!-- TODAY'S CRAWLING / LATEST RUN MONITOR CARD -->
-    <div id="today-run-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div class="flex items-center space-x-3">
-          <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-            <i data-lucide="calendar-check" class="w-5 h-5"></i>
-          </div>
+      <!-- CRAWLER CONFIGURATION & LAUNCHER CARD -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
-            <h2 class="text-base font-semibold text-slate-900 flex items-center">
-              Today's Crawling & Latest Run
-              <span id="today-run-badge" class="ml-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
-                Memuat...
-              </span>
-            </h2>
-            <p class="text-xs text-slate-500">Ringkasan hasil eksekusi scraping terbaru dan statistik hari ini.</p>
+            <h3 class="text-base font-bold text-slate-900 flex items-center">
+              <i data-lucide="sliders" class="w-5 h-5 mr-2 text-emerald-600"></i>
+              Crawler Configuration
+            </h3>
+            <p class="text-xs text-slate-500">Pilih sumber artikel terpercaya dan target jumlah artikel untuk memulai scraping.</p>
           </div>
-        </div>
-
-        <!-- Daily CRON Status Indicator -->
-        <div class="flex items-center space-x-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-          <i data-lucide="clock" class="w-4 h-4 text-emerald-600"></i>
-          <div class="text-left">
-            <span class="text-[10px] text-slate-400 block font-semibold uppercase">Daily Scheduler</span>
-            <span id="scheduler-badge-text" class="text-xs font-bold text-slate-700">01:00 WIB Daily (Active)</span>
-          </div>
-          <div class="flex items-center space-x-1.5 ml-2">
-            <button
-              type="button"
-              onclick="openEditScheduleModal()"
-              id="btn-edit-cron"
-              title="Ubah waktu jadwal harian"
-              class="px-2 py-1 text-[10px] font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-md transition shadow-xs flex items-center"
-            >
-              <i data-lucide="edit-2" class="w-3 h-3 mr-1 text-slate-500"></i> Edit
-            </button>
-            <button
-              type="button"
-              onclick="triggerScheduledCrawlNow()"
-              id="btn-trigger-cron"
-              title="Jalankan scheduler run sekarang untuk testing"
-              class="px-2 py-1 text-[10px] font-semibold text-emerald-700 bg-white hover:bg-emerald-50 border border-emerald-200 rounded-md transition shadow-xs flex items-center"
-            >
-              <i data-lucide="play" class="w-3 h-3 mr-1 text-emerald-600"></i> Run Now
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Quick Metrics Grid -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-1">
-        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-          <span class="text-[11px] text-slate-400 block font-medium">Active Run ID</span>
-          <span id="today-run-id" class="font-mono text-xs font-bold text-slate-800 truncate block">-</span>
-        </div>
-        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-          <span class="text-[11px] text-slate-400 block font-medium">Started At</span>
-          <span id="today-run-started" class="text-xs font-bold text-slate-800 block">-</span>
-        </div>
-        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-          <span class="text-[11px] text-slate-400 block font-medium">Finished At</span>
-          <span id="today-run-finished" class="text-xs font-bold text-slate-800 block">-</span>
-        </div>
-        <div class="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100">
-          <span class="text-[11px] text-emerald-700 block font-medium">Total Clean / New</span>
-          <span id="today-run-articles" class="text-xs font-bold text-emerald-800 block">0 Articles</span>
-        </div>
-        <div class="p-3 bg-blue-50/60 rounded-xl border border-blue-100">
-          <span class="text-[11px] text-blue-700 block font-medium">Total Artikel</span>
-          <span id="today-run-duplicates" class="text-xs font-bold text-blue-800 block">0 Artikel</span>
-        </div>
-        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-          <span class="text-[11px] text-slate-400 block font-medium">Duration</span>
-          <span id="today-run-duration" class="font-mono text-xs font-bold text-slate-800 block">-</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- PROGRESS & TELEMETRY SECTION -->
-    <div id="progress-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-        <div class="space-y-1">
-          <div class="flex items-center space-x-3">
-            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Crawler Status:</span>
-            <span id="status-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-              <span class="w-2 h-2 rounded-full bg-slate-400 mr-2"></span>
-              Waiting
-            </span>
-          </div>
-          <p id="activity-detail" class="text-xs text-slate-500">Ready to initiate search across trusted sources.</p>
-        </div>
-
-        <div class="flex items-center space-x-4">
-          <div class="text-right">
-            <span class="text-xs text-slate-400 block">Progress</span>
-            <span id="count-label" class="text-sm font-bold text-slate-800">0 / 0</span>
-          </div>
-          <div class="text-right pl-4 border-l border-slate-200">
-            <span class="text-xs text-slate-400 block">Completion</span>
-            <span id="pct-label" class="text-sm font-bold text-emerald-600 font-mono">0%</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Progress Bar -->
-      <div class="pt-4 space-y-2">
-        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-          <div id="progress-bar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
-        </div>
-        <div class="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-          <span id="current-source-label">Source: Idle</span>
-          <span id="current-item-label">Ready</span>
-        </div>
-      </div>
-
-      <!-- Error Message Banner -->
-      <div id="error-banner" class="hidden mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center">
-        <i data-lucide="alert-circle" class="w-4 h-4 mr-2 flex-shrink-0 text-rose-600"></i>
-        <span id="error-text">An error occurred during crawling.</span>
-      </div>
-    </div>
-
-    <!-- CRAWLING HISTORY / TIMELINE SECTION -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div>
-          <h2 class="text-base font-semibold text-slate-900 flex items-center">
-            <i data-lucide="history" class="w-5 h-5 mr-2 text-emerald-600"></i>
-            Crawling History & Timeline
-          </h2>
-          <p class="text-xs text-slate-500">Riwayat sesi scraping berurutan dengan unique Run ID, timeline, dan statistik detail setiap run.</p>
-        </div>
-        <div class="flex items-center space-x-2 flex-wrap gap-y-2">
-          <!-- Export by Day Controls -->
-          <div class="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-lg p-1">
-            <select
-              id="export-day-select"
-              onchange="handleDaySelectChange(this.value)"
-              class="text-xs bg-transparent border-0 text-slate-700 font-medium py-1 pl-2 pr-6 cursor-pointer focus:ring-0"
-              title="Pilih tanggal untuk memfilter riwayat run atau export JSON"
-            >
-              <option value="">Semua Tanggal (All Days)</option>
-            </select>
-            <button
-              type="button"
-              onclick="handleExportByDay()"
-              class="inline-flex items-center px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-100 hover:bg-emerald-200 rounded-md transition"
-              title="Download artikel dari seluruh run pada tanggal yang dipilih"
-            >
-              <i data-lucide="calendar" class="w-3.5 h-3.5 mr-1 text-emerald-600"></i> Export Day
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onclick="loadRunsHistory()"
-            class="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
-          >
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 mr-1.5"></i> Refresh Timeline
-          </button>
-        </div>
-      </div>
-
-
-      <!-- Timeline List -->
-      <div id="runs-timeline-container" class="space-y-3">
-        <!-- Injected dynamically via renderRunsTimeline() -->
-        <p class="text-xs text-slate-400 py-3 text-center">Memuat riwayat run...</p>
-      </div>
-    </div>
-
-    <!-- RESULTS SECTION -->
-    <div class="space-y-4">
-      <!-- Results Header Bar -->
-      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center space-x-3">
-          <h3 class="font-bold text-base text-slate-900 flex items-center">
-            <i data-lucide="newspaper" class="w-5 h-5 mr-2 text-emerald-600"></i>
-            Crawled Medical Articles
-          </h3>
-          <span id="results-count-badge" class="px-2.5 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-800 rounded-full">
-            0 Articles
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hidden sm:inline-flex items-center">
+            <i data-lucide="zap" class="w-3.5 h-3.5 mr-1 text-emerald-600"></i> Autonomous Pipeline
           </span>
         </div>
 
-        <div class="flex items-center space-x-3 flex-wrap gap-y-2">
-          <!-- Live Search Filter -->
-          <div class="relative w-44 sm:w-56">
-            <input
-              type="text"
-              id="filter-input"
-              oninput="filterArticles()"
-              placeholder="Filter by title or keyword..."
-              class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:bg-white"
-            />
-            <i data-lucide="filter" class="w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-400"></i>
+        <form id="crawl-form" onsubmit="handleStartCrawl(event)" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            
+            <!-- Trusted Source Dropdown -->
+            <div class="md:col-span-8 space-y-1.5">
+              <label for="source-select" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Trusted Source
+              </label>
+              <div class="relative rounded-xl shadow-xs">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <i data-lucide="shield" class="w-4 h-4"></i>
+                </div>
+                <select
+                  id="source-select"
+                  class="block w-full pl-10 pr-8 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white transition truncate font-medium text-slate-800 cursor-pointer"
+                >
+                  <option value="all">Memuat sumber aktif...</option>
+                </select>
+              </div>
+              <p class="text-[11px] text-slate-400">Membaca daftar URL aktif dari registry sumber terpercaya tanpa hardcode.</p>
+            </div>
+
+            <!-- Article Limit Input -->
+            <div class="md:col-span-4 space-y-1.5">
+              <label for="limit-input" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Article Limit
+              </label>
+              <div class="relative rounded-xl shadow-xs">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <i data-lucide="hash" class="w-4 h-4"></i>
+                </div>
+                <input
+                  type="number"
+                  id="limit-input"
+                  value="20"
+                  min="1"
+                  max="100"
+                  required
+                  class="block w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white transition font-semibold text-slate-800"
+                />
+              </div>
+              <p class="text-[11px] text-slate-400">Target unique clean articles (maks. 100 per sesi).</p>
+            </div>
+
           </div>
 
-          <!-- Crawl Session Selector -->
-          <div class="relative">
-            <select
-              id="session-filter"
-              onchange="handleSessionFilterChange(this.value)"
-              class="pl-2.5 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:bg-white text-slate-700 font-medium cursor-pointer"
+          <!-- Controls Action Footer -->
+          <div class="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-slate-100">
+            <div class="text-xs text-slate-500 flex items-center">
+              <i data-lucide="shield-check" class="w-4 h-4 mr-1.5 text-emerald-600 flex-shrink-0"></i>
+              Pipeline: deduplikasi, sanitasi konten, klasifikasi kategori medis, dan penyimpanan JSON.
+            </div>
+
+            <div class="flex items-center space-x-3 justify-end">
+              <button
+                type="button"
+                id="btn-stop"
+                onclick="handleStopCrawl()"
+                class="hidden px-4 py-2.5 text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition items-center shadow-xs"
+              >
+                <i data-lucide="square" class="w-4 h-4 mr-2"></i> Stop
+              </button>
+              <button
+                type="submit"
+                id="btn-start"
+                class="px-6 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition flex items-center justify-center shadow-sm shadow-emerald-600/30"
+              >
+                <i data-lucide="play" class="w-4 h-4 mr-2"></i>
+                <span id="btn-start-label">Start Crawl</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- LIVE PROGRESS & TELEMETRY MONITOR -->
+      <div id="progress-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div class="space-y-1.5">
+            <div class="flex items-center space-x-3">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Crawler Status:</span>
+              <span id="status-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+                <span class="w-2 h-2 rounded-full bg-slate-400 mr-2"></span>
+                Waiting
+              </span>
+            </div>
+            <p id="activity-detail" class="text-xs text-slate-600 font-medium">Siap menjalankan ekstraksi artikel kesehatan dari sumber aktif.</p>
+          </div>
+
+          <div class="flex items-center space-x-4 bg-slate-50 p-3 rounded-xl border border-slate-200/60">
+            <div class="text-right">
+              <span class="text-[11px] text-slate-400 uppercase font-semibold block">Terkumpul</span>
+              <span id="count-label" class="text-base font-extrabold text-slate-800">0 / 0</span>
+            </div>
+            <div class="text-right pl-4 border-l border-slate-200">
+              <span class="text-[11px] text-slate-400 uppercase font-semibold block">Kemajuan</span>
+              <span id="pct-label" class="text-base font-extrabold text-emerald-600 font-mono">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress Bar & Active Target -->
+        <div class="space-y-2">
+          <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden p-0.5 border border-slate-200">
+            <div id="progress-bar" class="bg-gradient-to-r from-emerald-500 to-teal-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 text-xs text-slate-500 font-mono">
+            <span id="current-source-label" class="font-semibold text-slate-700">Source: Idle</span>
+            <span id="current-item-label" class="truncate max-w-lg text-slate-500">Ready</span>
+          </div>
+        </div>
+
+        <!-- Per-Source Live Stats Chips -->
+        <div id="live-source-stats-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <!-- Dynamically populated during multi-source runs -->
+        </div>
+
+        <!-- Error Message Banner -->
+        <div id="error-banner" class="hidden p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-start space-x-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 mr-2 flex-shrink-0 text-rose-600 mt-0.5"></i>
+          <span id="error-text">An error occurred during crawling.</span>
+        </div>
+
+        <!-- Live Telemetry Feed (Real Backend Data) -->
+        <div class="bg-slate-50/80 rounded-xl border border-slate-200 p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 flex items-center uppercase tracking-wider">
+              <i data-lucide="terminal" class="w-3.5 h-3.5 mr-1.5 text-emerald-600"></i> Live Activity Feed
+            </span>
+            <span class="text-[10px] text-slate-400 font-mono">Real-time Telemetry</span>
+          </div>
+          <div id="telemetry-logs-container" class="max-h-36 overflow-y-auto space-y-1 pr-1">
+            <p class="text-xs text-slate-400 italic py-2 text-center">Menunggu aktivitas crawler...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TODAY'S CRAWLING & LATEST RUN SUMMARY CARD -->
+      <div id="today-run-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 flex-shrink-0">
+              <i data-lucide="calendar-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 flex items-center">
+                Today's Crawling & Latest Run
+                <span id="today-run-badge" class="ml-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                  Memuat...
+                </span>
+              </h3>
+              <p class="text-xs text-slate-500">Ringkasan hasil eksekusi scraping terbaru dan statistik hari ini.</p>
+            </div>
+          </div>
+
+          <!-- Quick Scheduler Action Trigger -->
+          <div class="flex items-center space-x-2">
+            <button
+              type="button"
+              onclick="switchTab('history')"
+              class="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
             >
-              <option value="all" selected>All Crawls</option>
+              <i data-lucide="history" class="w-3.5 h-3.5 mr-1.5"></i> Lihat Timeline Lengkap
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Metrics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/60">
+            <span class="text-[10px] text-slate-400 block font-bold uppercase">Active Run ID</span>
+            <span id="today-run-id" class="font-mono text-xs font-bold text-slate-800 truncate block mt-0.5">-</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/60">
+            <span class="text-[10px] text-slate-400 block font-bold uppercase">Started At</span>
+            <span id="today-run-started" class="text-xs font-bold text-slate-800 block mt-0.5">-</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/60">
+            <span class="text-[10px] text-slate-400 block font-bold uppercase">Finished At</span>
+            <span id="today-run-finished" class="text-xs font-bold text-slate-800 block mt-0.5">-</span>
+          </div>
+          <div class="p-3 bg-emerald-50/70 rounded-xl border border-emerald-200/60">
+            <span class="text-[10px] text-emerald-700 block font-bold uppercase">Clean / New</span>
+            <span id="today-run-articles" class="text-xs font-bold text-emerald-900 block mt-0.5">0 Articles</span>
+          </div>
+          <div class="p-3 bg-blue-50/70 rounded-xl border border-blue-200/60">
+            <span class="text-[10px] text-blue-700 block font-bold uppercase">Total Hari Ini</span>
+            <span id="today-run-duplicates" class="text-xs font-bold text-blue-900 block mt-0.5">0 Artikel</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/60">
+            <span class="text-[10px] text-slate-400 block font-bold uppercase">Duration</span>
+            <span id="today-run-duration" class="font-mono text-xs font-bold text-slate-800 block mt-0.5">-</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: KATALOG ARTIKEL -->
+    <!-- ========================================== -->
+    <section id="tab-articles" class="space-y-6 hidden" aria-labelledby="catalog-heading">
+      
+      <!-- Catalog Header & Global Actions -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div>
+          <h2 id="catalog-heading" class="text-lg sm:text-xl font-bold text-slate-900 flex items-center">
+            <i data-lucide="book-open" class="w-6 h-6 mr-2.5 text-emerald-600"></i>
+            Katalog Artikel Medis
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Eksplorasi seluruh artikel hasil scraping terverifikasi dalam format clean 4-field schema.</p>
+        </div>
+
+        <div class="flex items-center space-x-2 flex-wrap gap-y-2">
+          <button
+            type="button"
+            onclick="handleExportCatalogJSON()"
+            class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-xs transition"
+            title="Download artikel hasil filter dalam format JSON"
+          >
+            <i data-lucide="download" class="w-3.5 h-3.5 mr-1.5 text-emerald-400"></i> Export JSON
+          </button>
+        </div>
+      </div>
+
+      <!-- Search, Filters, and Sort Toolbar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+          
+          <!-- Search Bar -->
+          <div class="lg:col-span-3 relative">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+              <i data-lucide="search" class="w-4 h-4"></i>
+            </div>
+            <input
+              type="text"
+              id="catalog-search-input"
+              oninput="onCatalogSearchInput(this.value)"
+              placeholder="Cari judul, kata kunci, isi..."
+              class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white transition"
+            />
+          </div>
+
+          <!-- Category Filter -->
+          <div class="lg:col-span-2">
+            <select
+              id="catalog-category-filter"
+              onchange="onCatalogCategoryChange(this.value)"
+              class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white text-slate-700 font-medium cursor-pointer"
+            >
+              <option value="all">Semua Kategori</option>
+            </select>
+          </div>
+
+          <!-- Source Filter -->
+          <div class="lg:col-span-2">
+            <select
+              id="catalog-source-filter"
+              onchange="onCatalogSourceChange(this.value)"
+              class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white text-slate-700 font-medium cursor-pointer"
+            >
+              <option value="all">Semua Sumber</option>
+            </select>
+          </div>
+
+          <!-- Run / Sesi Filter -->
+          <div class="lg:col-span-2">
+            <select
+              id="catalog-run-filter"
+              onchange="onCatalogRunChange(this.value)"
+              class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white text-slate-700 font-medium cursor-pointer"
+            >
+              <option value="all">Semua Sesi / Run</option>
+            </select>
+          </div>
+
+          <!-- Date / Day Filter -->
+          <div class="lg:col-span-2">
+            <select
+              id="catalog-day-filter"
+              onchange="onCatalogDayChange(this.value)"
+              class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white text-slate-700 font-medium cursor-pointer"
+            >
+              <option value="">Semua Tanggal</option>
             </select>
           </div>
 
           <!-- Sort Selector -->
-          <div class="relative">
+          <div class="lg:col-span-1">
             <select
-              id="sort-select"
-              onchange="changeSort(this.value)"
-              class="pl-2.5 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:bg-white text-slate-700 font-medium cursor-pointer"
+              id="catalog-sort-select"
+              onchange="onCatalogSortChange(this.value)"
+              class="w-full px-2 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white text-slate-700 font-medium cursor-pointer"
             >
-              <option value="newest" selected>Terbaru (Newest First)</option>
-              <option value="oldest">Terlama (Oldest First)</option>
+              <option value="newest" selected>Terbaru</option>
+              <option value="oldest">Terlama</option>
             </select>
           </div>
 
-          <!-- Download JSON Button -->
-          <a
-            id="download-btn"
-            href="/api/download"
-            download="articles.json"
-            class="inline-flex items-center px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm transition whitespace-nowrap"
+        </div>
+
+        <!-- Filter info & Reset button -->
+        <div class="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
+          <span id="catalog-filtered-count">Memuat katalog artikel...</span>
+          <button
+            type="button"
+            onclick="resetCatalogFilters()"
+            class="text-xs text-emerald-700 hover:text-emerald-800 font-semibold hover:underline flex items-center"
           >
-            <i data-lucide="download" class="w-3.5 h-3.5 mr-1.5 text-emerald-400"></i>
-            Download articles.json
-          </a>
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 mr-1"></i> Reset Filter
+          </button>
         </div>
       </div>
 
-      <!-- Articles Grid -->
-      <div id="articles-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        <!-- Dynamic Cards Injected Here -->
+      <!-- Articles Responsive Card Grid -->
+      <div id="catalog-articles-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Dynamically injected via renderCatalogGrid() -->
       </div>
 
       <!-- Empty State -->
-      <div id="empty-state" class="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300 p-8 space-y-4">
-        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-          <i data-lucide="book-open" class="w-6 h-6"></i>
+      <div id="catalog-empty-state" class="hidden text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300 p-8 space-y-4">
+        <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+          <i data-lucide="book-x" class="w-7 h-7"></i>
         </div>
         <div class="space-y-1">
-          <h4 class="font-semibold text-slate-800 text-sm">No Articles Loaded Yet</h4>
-          <p class="text-xs text-slate-500 max-w-sm mx-auto">
-            Click <span class="font-semibold text-emerald-600">Start Crawl</span> above to extract articles across all topics from trusted medical sources.
+          <h4 class="font-bold text-slate-800 text-base">Tidak Ada Artikel Ditemukan</h4>
+          <p class="text-xs text-slate-500 max-w-md mx-auto">
+            Tidak ada artikel yang cocok dengan filter atau kata kunci pencarian Anda. Coba reset filter atau jalankan crawler pada dashboard.
           </p>
         </div>
+        <div class="flex items-center justify-center space-x-3 pt-2">
+          <button
+            type="button"
+            onclick="resetCatalogFilters()"
+            class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
+          >
+            Reset Filter
+          </button>
+          <button
+            type="button"
+            onclick="switchTab('dashboard')"
+            class="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition shadow-xs"
+          >
+            Buka Dashboard Crawl
+          </button>
+        </div>
       </div>
-    </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: HISTORY & SCHEDULER -->
+    <!-- ========================================== -->
+    <section id="tab-history" class="space-y-6 hidden" aria-labelledby="history-heading">
+      <h2 id="history-heading" class="sr-only">Run History and Daily Scheduler</h2>
+
+      <!-- DAILY SCHEDULER & CRON CARD -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-700 flex-shrink-0">
+              <i data-lucide="clock" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 flex items-center">
+                Daily CRON Scheduler
+                <span class="ml-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                  Automated Job
+                </span>
+              </h3>
+              <p class="text-xs text-slate-500">Konfigurasi jadwal scraping otomatis harian di latar belakang.</p>
+            </div>
+          </div>
+
+          <!-- Scheduler Action Controls -->
+          <div class="flex items-center space-x-2">
+            <button
+              type="button"
+              id="btn-edit-cron"
+              onclick="openEditScheduleModal()"
+              class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
+            >
+              <i data-lucide="edit-3" class="w-3.5 h-3.5 mr-1.5 text-slate-500"></i> Edit Jadwal
+            </button>
+            <button
+              type="button"
+              id="btn-trigger-cron"
+              onclick="triggerScheduledCrawlNow()"
+              class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 rounded-xl transition shadow-xs shadow-purple-600/20"
+              title="Jalankan scheduler run sekarang untuk testing"
+            >
+              <i data-lucide="play" class="w-3.5 h-3.5 mr-1.5"></i> Run Now (Test)
+            </button>
+          </div>
+        </div>
+
+        <!-- Scheduler Status Metrics -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/60 space-y-1">
+            <span class="text-[10px] text-slate-400 uppercase font-bold">Jadwal Harian Aktif</span>
+            <p id="scheduler-badge-text" class="text-sm font-bold text-slate-800">01:00 WIB Daily (Aktif)</p>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/60 space-y-1">
+            <span class="text-[10px] text-slate-400 uppercase font-bold">Next Run Time</span>
+            <p id="scheduler-next-run-text" class="text-sm font-bold text-slate-800">-</p>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/60 space-y-1">
+            <span class="text-[10px] text-slate-400 uppercase font-bold">Target Per Source</span>
+            <p id="scheduler-target-text" class="text-sm font-bold text-slate-800">100 artikel/sumber</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- CRAWLING RUN HISTORY & TIMELINE CARD -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 flex items-center">
+              <i data-lucide="history" class="w-5 h-5 mr-2 text-emerald-600"></i>
+              Crawling Run History & Timeline
+            </h3>
+            <p class="text-xs text-slate-500">Riwayat sesi scraping berurutan dengan unique Run ID, timeline, dan statistik detail setiap run.</p>
+          </div>
+
+          <div class="flex items-center space-x-2 flex-wrap gap-y-2">
+            <!-- Filter & Export Day Controls -->
+            <div class="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1">
+              <select
+                id="export-day-select"
+                onchange="handleHistoryDaySelectChange(this.value)"
+                class="text-xs bg-transparent border-0 text-slate-700 font-semibold py-1.5 pl-2 pr-6 cursor-pointer focus:ring-0"
+                title="Pilih tanggal untuk memfilter riwayat run atau export JSON"
+              >
+                <option value="">Semua Tanggal (All Days)</option>
+              </select>
+              <button
+                type="button"
+                onclick="handleExportHistoryByDay()"
+                class="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-100 hover:bg-emerald-200 rounded-lg transition"
+                title="Download artikel dari seluruh run pada tanggal yang dipilih"
+              >
+                <i data-lucide="calendar" class="w-3.5 h-3.5 mr-1 text-emerald-600"></i> Export Day
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onclick="loadRunsHistory()"
+              class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
+            >
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 mr-1.5"></i> Refresh Timeline
+            </button>
+          </div>
+        </div>
+
+        <!-- Timeline List Container -->
+        <div id="runs-timeline-container" class="space-y-3">
+          <!-- Dynamically populated via renderRunsTimeline() -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: TRUSTED SOURCES & CONFIGURATION -->
+    <!-- ========================================== -->
+    <section id="tab-sources" class="space-y-6 hidden" aria-labelledby="sources-heading">
+      
+      <!-- Trusted Sources Header & Add Action -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <div class="flex items-center space-x-2">
+              <h2 id="sources-heading" class="text-lg sm:text-xl font-bold text-slate-900 flex items-center">
+                <i data-lucide="shield-check" class="w-6 h-6 mr-2 text-emerald-600"></i>
+                Trusted Sources Registry
+              </h2>
+              <span id="sources-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                0 Sumber Terdaftar
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Kelola daftar sumber artikel medis otoritatif yang diizinkan untuk di-crawl oleh sistem.</p>
+          </div>
+
+          <button
+            type="button"
+            onclick="toggleAddSourceForm()"
+            id="btn-toggle-add-source"
+            class="inline-flex items-center px-4 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition whitespace-nowrap"
+          >
+            <i data-lucide="plus" class="w-4 h-4 mr-1.5"></i>
+            + Add Trusted Source
+          </button>
+        </div>
+
+        <!-- Add Source Expandable Form -->
+        <div id="add-source-container" class="hidden p-5 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Tambah URL Sumber Medis Baru</h4>
+          <form id="add-source-form" onsubmit="handleAddSource(event)" class="flex flex-col sm:flex-row gap-3">
+            <div class="flex-1 relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <i data-lucide="link" class="w-4 h-4"></i>
+              </div>
+              <input
+                type="text"
+                id="new-source-url"
+                placeholder="https://www.halodoc.com/artikel"
+                required
+                class="block w-full pl-9 pr-3 py-2.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+              />
+            </div>
+            <button
+              type="submit"
+              id="btn-submit-add-source"
+              class="px-5 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition flex items-center justify-center shadow-xs"
+            >
+              <i data-lucide="plus-circle" class="w-4 h-4 mr-1.5"></i>
+              Add Source
+            </button>
+          </form>
+
+          <div id="source-error-banner" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center">
+            <i data-lucide="alert-triangle" class="w-4 h-4 mr-2 text-rose-600 flex-shrink-0"></i>
+            <span id="source-error-text"></span>
+          </div>
+
+          <p class="text-[11px] text-slate-500">
+            * Masukkan <strong>URL lengkap</strong> yang diawali dengan <code class="bg-white px-1.5 py-0.5 border rounded text-slate-800">http://</code> atau <code class="bg-white px-1.5 py-0.5 border rounded text-slate-800">https://</code>.
+          </p>
+        </div>
+
+        <!-- Trusted Sources Responsive Table -->
+        <div class="table-responsive">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-50/50">
+                <th class="py-3 px-4">Sumber Terpercaya</th>
+                <th class="py-3 px-4">URL Sumber Lengkap</th>
+                <th class="py-3 px-4 text-center">Jumlah Artikel</th>
+                <th class="py-3 px-4 text-center">Status</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="sources-table-body" class="divide-y divide-slate-100 text-xs">
+              <!-- Dynamically populated via renderSourcesList() -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="sources-empty-state" class="hidden text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-200 p-6 space-y-3">
+          <i data-lucide="shield-alert" class="w-8 h-8 mx-auto text-slate-400"></i>
+          <p class="text-xs font-semibold text-slate-700">Tidak ada sumber terpercaya yang terdaftar.</p>
+          <p class="text-xs text-slate-500">Gunakan tombol "+ Add Trusted Source" di atas untuk menambahkan URL sumber.</p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 5: SYSTEM & RUNTIME SETTINGS -->
+    <!-- ========================================== -->
+    <section id="tab-settings" class="space-y-6 hidden" aria-labelledby="settings-heading">
+      
+      <!-- Settings Header & Save Action -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div>
+          <h2 id="settings-heading" class="text-lg sm:text-xl font-bold text-slate-900 flex items-center">
+            <i data-lucide="sliders-horizontal" class="w-6 h-6 mr-2.5 text-emerald-600"></i>
+            Pengaturan Sistem & Konfigurasi Runtime
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Ubah parameter operasional crawler, API AI Paraphrase, dan direktori penyimpanan secara dinamis.</p>
+        </div>
+
+        <div class="flex items-center space-x-2">
+          <button
+            type="button"
+            id="btn-save-settings"
+            onclick="saveSystemSettings(event)"
+            class="inline-flex items-center px-5 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition"
+          >
+            <i data-lucide="save" class="w-3.5 h-3.5 mr-1.5"></i> Simpan Perubahan
+          </button>
+        </div>
+      </div>
+
+      <form id="system-settings-form" onsubmit="saveSystemSettings(event)" class="space-y-6">
+        
+        <!-- 1. AI & PARAPHRASE SETTINGS -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+              <div class="w-9 h-9 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-700">
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">AI Paraphrase Service</h3>
+                <p class="text-xs text-slate-500">Parafrase otomatis aktif untuk seluruh artikel hasil crawling tanpa batasan batch atau batas waktu (Infinity).</p>
+              </div>
+            </div>
+
+            <!-- Enabled Switch Toggle -->
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="setting-paraphrase-enabled" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+              <span class="ml-2 text-xs font-bold text-slate-700" id="label-paraphrase-enabled">Aktif</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. CRAWLER ENGINE SETTINGS -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div class="flex items-center space-x-2.5 border-b border-slate-100 pb-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+              <i data-lucide="cpu" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Crawler Engine & Processing</h3>
+              <p class="text-xs text-slate-500">Konfigurasi konkurensi worker, batas artikel, dan ambang deduplikasi.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            
+            <!-- Worker Count -->
+            <div class="space-y-1.5">
+              <label for="setting-crawler-workers" class="block text-xs font-bold text-slate-700">
+                Crawler Workers
+              </label>
+              <input
+                type="number"
+                id="setting-crawler-workers"
+                min="1"
+                max="20"
+                value="3"
+                placeholder="3"
+                required
+                class="block w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-bold text-slate-800 transition"
+              />
+              <p class="text-[11px] text-slate-400">Jumlah worker konkurensi (default: 3).</p>
+            </div>
+
+            <!-- Default Limit -->
+            <div class="space-y-1.5">
+              <label for="setting-crawler-limit" class="block text-xs font-bold text-slate-700">
+                Default Article Limit
+              </label>
+              <input
+                type="number"
+                id="setting-crawler-limit"
+                min="1"
+                max="100"
+                value="20"
+                placeholder="20"
+                required
+                class="block w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-bold text-slate-800 transition"
+              />
+              <p class="text-[11px] text-slate-400">Target default manual run (default: 20).</p>
+            </div>
+
+            <!-- Timeout Seconds -->
+            <div class="space-y-1.5">
+              <label for="setting-crawler-timeout" class="block text-xs font-bold text-slate-700">
+                Crawl Timeout (detik, 0 = Infinity / Tanpa Batas)
+              </label>
+              <input
+                type="number"
+                id="setting-crawler-timeout"
+                min="0"
+                max="86400"
+                value="0"
+                placeholder="0 = Infinity (Tanpa Batas)"
+                class="block w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-bold text-slate-800 transition"
+              />
+              <p class="text-[11px] text-slate-400">Batas waktu scraping (0 = Infinity / Tanpa Batas, atau minimal 7200s / 2 jam).</p>
+            </div>
+
+            <!-- Deduplication Threshold -->
+            <div class="space-y-1.5">
+              <label for="setting-dedup-threshold" class="block text-xs font-bold text-slate-700">
+                Deduplication Threshold
+              </label>
+              <input
+                type="number"
+                id="setting-dedup-threshold"
+                min="0.5"
+                max="1.0"
+                step="0.05"
+                value="0.85"
+                placeholder="0.85"
+                required
+                class="block w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-bold text-slate-800 transition"
+              />
+              <p class="text-[11px] text-slate-400">Fuzzy similarity (0.85 = 85% kesamaan judul).</p>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 3. DAILY SCHEDULER DEFAULTS -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div class="flex items-center space-x-2.5">
+              <div class="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700 flex-shrink-0">
+                <i data-lucide="clock" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Daily Automated CRON Scheduler</h3>
+                <p class="text-xs text-slate-500">Pengaturan jadwal dan target crawling otomatis setiap hari.</p>
+              </div>
+            </div>
+            <span id="cron-schedule-preview" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 self-start sm:self-auto">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 mr-1.5"></i>
+              <span>Jadwal: <strong id="cron-preview-time" class="text-teal-900">02:30 WIB</strong> (Setiap Hari)</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            
+            <div class="space-y-1.5">
+              <label for="setting-cron-articles" class="block text-xs font-bold text-slate-700">
+                Target Artikel Per Sumber
+              </label>
+              <div class="relative rounded-xl shadow-xs">
+                <input
+                  type="number"
+                  id="setting-cron-articles"
+                  min="10"
+                  max="500"
+                  value="100"
+                  placeholder="100"
+                  class="block w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-bold text-slate-800 transition"
+                />
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 pointer-events-none">artikel/sumber</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Target jumlah artikel baru yang diambil dari setiap sumber aktif.</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="setting-cron-time" class="block text-xs font-bold text-slate-700">
+                  Jam Eksekusi Harian (WIB)
+                </label>
+                <span class="text-[11px] text-slate-400">Format: 24 Jam</span>
+              </div>
+              <div class="relative rounded-xl shadow-xs">
+                <input
+                  type="time"
+                  id="setting-cron-time"
+                  value="02:30"
+                  class="block w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-bold text-slate-800 transition cursor-pointer"
+                />
+              </div>
+
+              <!-- Quick Presets -->
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                <span class="text-[11px] text-slate-400">Pilihan Cepat:</span>
+                <button type="button" onclick="setCronTimePreset('02:30')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-800 rounded-md transition border border-slate-200">02:30 (Malam)</button>
+                <button type="button" onclick="setCronTimePreset('06:00')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-800 rounded-md transition border border-slate-200">06:00 (Pagi)</button>
+                <button type="button" onclick="setCronTimePreset('09:00')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-800 rounded-md transition border border-slate-200">09:00 (Pagi)</button>
+                <button type="button" onclick="setCronTimePreset('13:00')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-800 rounded-md transition border border-slate-200">13:00 (Siang)</button>
+                <button type="button" onclick="setCronTimePreset('21:00')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-800 rounded-md transition border border-slate-200">21:00 (Malam)</button>
+              </div>
+              <p class="text-[11px] text-slate-400">Langsung pilih jam (misal: 09:00). Eksekusi otomatis sesuai jam WIB.</p>
+            </div>
+
+            <!-- Backward compatibility hidden fields -->
+            <input type="hidden" id="setting-cron-hour" value="2" />
+            <input type="hidden" id="setting-cron-minute" value="30" />
+
+          </div>
+        </div>
+
+        <!-- 4. DIRECTORY & SERVER SETTINGS -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div class="flex items-center space-x-2.5 border-b border-slate-100 pb-3">
+            <div class="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">
+              <i data-lucide="folder" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Direktori Penyimpanan</h3>
+              <p class="text-xs text-slate-500">Konfigurasi folder default untuk penyimpanan hasil scrape.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            <div class="space-y-1.5">
+              <label for="setting-output-dir" class="block text-xs font-bold text-slate-700">
+                Output Directory
+              </label>
+              <input
+                type="text"
+                id="setting-output-dir"
+                value="output"
+                placeholder="output"
+                class="block w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-mono text-slate-700 transition"
+              />
+              <p class="text-[11px] text-slate-400">Folder output `articles.json` (default: output).</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="setting-server-port" class="block text-xs font-bold text-slate-700">
+                Server HTTP Port
+              </label>
+              <input
+                type="number"
+                id="setting-server-port"
+                min="1024"
+                max="65535"
+                value="8081"
+                placeholder="8081"
+                class="block w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-mono text-slate-700 transition"
+              />
+              <p class="text-[11px] text-slate-400">Port HTTP server Control Center (default: 8081).</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="setting-server-host" class="block text-xs font-bold text-slate-700">
+                Server Host Interface
+              </label>
+              <input
+                type="text"
+                id="setting-server-host"
+                value="0.0.0.0"
+                placeholder="0.0.0.0"
+                class="block w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:bg-white font-mono text-slate-700 transition"
+              />
+              <p class="text-[11px] text-slate-400">Interface host server (default: 0.0.0.0 untuk Docker/Network).</p>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Submit Bar -->
+        <div class="flex items-center justify-end space-x-3 pt-2">
+          <button
+            type="submit"
+            id="btn-save-settings-bottom"
+            class="px-6 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition flex items-center"
+          >
+            <i data-lucide="check" class="w-4 h-4 mr-1.5"></i> Simpan Semua Konfigurasi
+          </button>
+        </div>
+
+      </form>
+
+    </section>
 
   </main>
 
-  <!-- ARTICLE DETAIL MODAL -->
-  <div id="article-detail-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
-      <!-- Modal Header with Hero Image Banner -->
+  <!-- ========================================== -->
+  <!-- MODALS -->
+  <!-- ========================================== -->
+
+  <!-- 1. ARTICLE DETAIL MODAL -->
+  <div id="article-detail-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+      
+      <!-- Hero Image Header -->
       <div id="detail-modal-image-container" class="relative h-60 w-full bg-slate-900 overflow-hidden flex-shrink-0">
         <img
           id="detail-modal-image"
@@ -497,7 +1043,7 @@
         />
         <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"></div>
         
-        <!-- Close button on top right -->
+        <!-- Close Button -->
         <button
           onclick="closeDetailModal()"
           aria-label="Tutup detail artikel"
@@ -506,22 +1052,21 @@
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
 
-        <!-- Category & ID Badges on bottom -->
+        <!-- Category & ID Badges -->
         <div class="absolute bottom-4 left-6 right-6 flex items-center justify-between text-white flex-wrap gap-2">
-          <span id="detail-modal-category" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600/90 backdrop-blur-sm shadow"></span>
+          <span id="detail-modal-category" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600/90 backdrop-blur-sm shadow-sm"></span>
           <span id="detail-modal-id" class="font-mono text-xs bg-white/20 backdrop-blur-sm px-2.5 py-1 rounded-md text-slate-200"></span>
         </div>
       </div>
 
       <!-- Modal Body (Scrollable) -->
       <div class="p-6 overflow-y-auto space-y-5 flex-1">
-        <!-- Title -->
         <div>
-          <h2 id="detail-modal-title" class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug"></h2>
+          <h3 id="detail-modal-title" class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug"></h3>
         </div>
 
         <!-- Scraping Metadata Box -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div class="space-y-1">
             <span class="text-slate-400 font-medium flex items-center">
               <i data-lucide="layers" class="w-3.5 h-3.5 mr-1.5 text-emerald-600"></i> Crawl Session
@@ -548,7 +1093,7 @@
           </div>
         </div>
 
-        <!-- Full Content -->
+        <!-- Article Body Content -->
         <div>
           <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center">
             <i data-lucide="file-text" class="w-3.5 h-3.5 mr-1.5 text-emerald-600"></i> Konten Lengkap Artikel
@@ -559,7 +1104,7 @@
         </div>
       </div>
 
-      <!-- Modal Footer Actions -->
+      <!-- Modal Footer -->
       <div class="border-t border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between gap-3 flex-wrap">
         <div class="flex items-center space-x-2">
           <a
@@ -567,31 +1112,32 @@
             href="#"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg shadow-sm transition"
+            class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl shadow-xs transition"
           >
             <i data-lucide="external-link" class="w-4 h-4 mr-1.5 text-slate-500"></i> Buka Sumber Asli
           </a>
           <button
             id="detail-modal-btn-delete"
             onclick="promptDeleteCurrentDetailArticle()"
-            class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition"
+            class="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition"
           >
             <i data-lucide="trash-2" class="w-4 h-4 mr-1.5 text-rose-600"></i> Hapus Artikel
           </button>
         </div>
         <button
           onclick="closeDetailModal()"
-          class="px-5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm transition"
+          class="px-5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-xs transition"
         >
           Tutup
         </button>
       </div>
+
     </div>
   </div>
 
-  <!-- DELETE ARTICLE CONFIRMATION MODAL -->
-  <div id="delete-confirm-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+  <!-- 2. DELETE ARTICLE CONFIRMATION MODAL -->
+  <div id="delete-confirm-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center space-x-3 text-rose-600">
         <div class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center flex-shrink-0">
           <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600"></i>
@@ -604,14 +1150,14 @@
 
       <p class="text-xs text-slate-600 leading-relaxed">
         Apakah Anda yakin ingin menghapus artikel <span id="delete-confirm-article-title" class="font-semibold text-slate-900"></span>?
-        Data artikel akan dihapus secara permanen dari penyimpanan.
+        Data artikel akan dihapus secara permanen dari database dan output file.
       </p>
 
       <div class="pt-2 flex items-center justify-end space-x-3">
         <button
           type="button"
           onclick="closeDeleteConfirmModal()"
-          class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+          class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
         >
           Batal
         </button>
@@ -619,7 +1165,7 @@
           type="button"
           id="btn-confirm-delete"
           onclick="executeDeleteArticle()"
-          class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm transition"
+          class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition"
         >
           <i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1.5"></i> Ya, Hapus Artikel
         </button>
@@ -627,9 +1173,9 @@
     </div>
   </div>
 
-  <!-- DELETE RUN CONFIRMATION MODAL -->
-  <div id="delete-run-confirm-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+  <!-- 3. DELETE RUN CONFIRMATION MODAL -->
+  <div id="delete-run-confirm-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center space-x-3 text-rose-600">
         <div class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center flex-shrink-0">
           <i data-lucide="trash-2" class="w-5 h-5 text-rose-600"></i>
@@ -659,7 +1205,7 @@
         <button
           type="button"
           onclick="closeDeleteRunConfirmModal()"
-          class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+          class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
         >
           Batal
         </button>
@@ -667,7 +1213,7 @@
           type="button"
           id="btn-confirm-delete-run"
           onclick="executeDeleteRun()"
-          class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm transition"
+          class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition"
         >
           <i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1.5"></i> Ya, Hapus Run Ini
         </button>
@@ -675,9 +1221,46 @@
     </div>
   </div>
 
-  <!-- EDIT DAILY SCHEDULER MODAL -->
-  <div id="edit-schedule-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+  <div id="delete-source-confirm-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center space-x-3 text-rose-600">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center flex-shrink-0">
+          <i data-lucide="shield-alert" class="w-5 h-5 text-rose-600"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Hapus Sumber Terpercaya?</h3>
+          <p class="text-xs text-slate-500">Sumber tidak akan di-crawl lagi.</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Apakah Anda yakin ingin menghapus sumber <span id="delete-confirm-source-url" class="font-mono font-semibold text-slate-900 break-all"></span>?
+        Crawler tidak akan lagi mengambil artikel dari URL ini.
+      </p>
+
+      <div class="pt-2 flex items-center justify-end space-x-3">
+        <button
+          type="button"
+          onclick="closeDeleteSourceConfirmModal()"
+          class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
+        >
+          Batal
+        </button>
+        <button
+          type="button"
+          id="btn-confirm-delete-source"
+          onclick="executeDeleteSource()"
+          class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition"
+        >
+          <i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1.5"></i> Ya, Hapus Sumber
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. EDIT DAILY SCHEDULER MODAL -->
+  <div id="edit-schedule-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center space-x-3 text-emerald-600">
         <div class="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center flex-shrink-0">
           <i data-lucide="clock" class="w-5 h-5 text-emerald-600"></i>
@@ -690,7 +1273,7 @@
 
       <form id="edit-schedule-form" onsubmit="saveScheduleConfig(event)" class="space-y-4">
         <div>
-          <label for="scheduler-time-input" class="block text-xs font-semibold text-slate-700 mb-1">
+          <label for="scheduler-time-input" class="block text-xs font-bold text-slate-700 mb-1">
             Waktu Eksekusi (WIB / UTC+7)
           </label>
           <div class="relative">
@@ -699,28 +1282,36 @@
               id="scheduler-time-input"
               name="scheduler-time"
               required
-              class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-slate-800 bg-white"
+              class="w-full px-3.5 py-2.5 text-sm font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-slate-800 bg-white cursor-pointer"
             />
           </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-1.5">
+            <span class="text-[11px] text-slate-400">Pilihan Cepat:</span>
+            <button type="button" onclick="setModalTimePreset('02:30')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-md transition border border-slate-200">02:30</button>
+            <button type="button" onclick="setModalTimePreset('06:00')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-md transition border border-slate-200">06:00</button>
+            <button type="button" onclick="setModalTimePreset('09:00')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-md transition border border-slate-200">09:00</button>
+            <button type="button" onclick="setModalTimePreset('13:00')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-md transition border border-slate-200">13:00</button>
+            <button type="button" onclick="setModalTimePreset('21:00')" class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-md transition border border-slate-200">21:00</button>
+          </div>
           <p class="text-[11px] text-slate-500 mt-1">
-            Format: Jam:Menit (24 jam). Contoh: 02:00, 08:30, 23:00 WIB.
+            Format: Jam:Menit (24 jam). Contoh: 09:00, 02:30, 21:00 WIB.
           </p>
         </div>
 
-        <div id="scheduler-edit-error" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"></div>
+        <div id="scheduler-edit-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"></div>
 
         <div class="pt-2 flex items-center justify-end space-x-2">
           <button
             type="button"
             onclick="closeEditScheduleModal()"
-            class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+            class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
           >
             Batal
           </button>
           <button
             type="submit"
             id="btn-save-schedule"
-            class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition"
+            class="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition"
           >
             <i data-lucide="check" class="w-3.5 h-3.5 mr-1.5"></i> Simpan Jadwal
           </button>
@@ -732,1426 +1323,23 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
+  <!-- ========================================== -->
   <!-- FOOTER -->
+  <!-- ========================================== -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
       <div class="flex items-center space-x-2">
-        <span class="font-semibold text-slate-700">Medical Article Crawler</span>
+        <span class="font-bold text-slate-700">Medical Article Crawler</span>
         <span>•</span>
         <span>Strict 4-Field Schema (Title, Category, Image, Description)</span>
       </div>
       <div>
-        Clean JSON output: <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-[11px] text-slate-800">output/articles.json</code>
+        Clean JSON output: <code class="bg-slate-100 px-2 py-0.5 rounded font-mono text-[11px] text-slate-800">output/articles.json</code>
       </div>
     </div>
   </footer>
 
-  <!-- JAVASCRIPT LOGIC -->
-  <script>
-    let allArticles = [];
-    let pollInterval = null;
-    let isCrawling = false;
-    let activeSourcesList = [];
-    let currentSort = 'newest';
-    let currentDetailArticle = null;
-    let articlePendingDelete = null;
-
-    let allRunsList = [];
-    let activeRunFilter = 'all';
-    let currentSessionFilter = 'all';
-    let selectedDayFilter = '';
-
-    function getRunLocalDate(startedAtStr) {
-      if (!startedAtStr) return '';
-      try {
-        const d = new Date(startedAtStr);
-        if (isNaN(d.getTime())) return '';
-        const options = { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' };
-        const parts = new Intl.DateTimeFormat('en-CA', options).formatToParts(d);
-        const y = parts.find(p => p.type === 'year')?.value;
-        const m = parts.find(p => p.type === 'month')?.value;
-        const day = parts.find(p => p.type === 'day')?.value;
-        if (y && m && day) return `${y}-${m}-${day}`;
-        return startedAtStr.slice(0, 10);
-      } catch (e) {
-        return startedAtStr.slice(0, 10);
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      lucide.createIcons();
-      fetchStatus();
-      loadTodayRun();
-      loadRunsHistory();
-      loadSchedulerStatus();
-      loadSources();
-      loadArticles();
-      setupModalListeners();
-    });
-
-    async function loadTodayRun() {
-      try {
-        const res = await fetch('/api/runs/today');
-        if (!res.ok) return;
-        const data = await res.json();
-        const latest = data.latest_run;
-
-        const badge = document.getElementById('today-run-badge');
-        const runIdEl = document.getElementById('today-run-id');
-        const startedEl = document.getElementById('today-run-started');
-        const finishedEl = document.getElementById('today-run-finished');
-        const articlesEl = document.getElementById('today-run-articles');
-        const dupsEl = document.getElementById('today-run-duplicates');
-        const durationEl = document.getElementById('today-run-duration');
-
-        if (!latest) {
-          badge.textContent = 'No Runs Today';
-          badge.className = 'ml-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500';
-          runIdEl.textContent = 'No Run';
-          return;
-        }
-
-        // Display latest run status
-        badge.textContent = `${latest.display_name} • ${latest.status}`;
-        if (latest.status === 'COMPLETED') {
-          badge.className = 'ml-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
-        } else if (latest.status === 'PARTIAL_SUCCESS' || latest.status === 'PARTIAL') {
-          badge.className = 'ml-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
-        } else if (latest.status === 'RUNNING') {
-          badge.className = 'ml-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 animate-pulse';
-        } else if (latest.status === 'FAILED') {
-          badge.className = 'ml-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800';
-        }
-
-        runIdEl.textContent = latest.id;
-        runIdEl.title = latest.id;
-        startedEl.textContent = formatScrapedAt(latest.started_at);
-        finishedEl.textContent = latest.finished_at ? formatScrapedAt(latest.finished_at) : 'In Progress...';
-        articlesEl.textContent = `${latest.total_success} Articles (${latest.total_new} New)`;
-
-        // Total artikel hari ini = jumlah total_new dari semua run hari ini
-        const todayRuns = Array.isArray(data.today_runs) ? data.today_runs : [];
-        const totalHariIni = todayRuns.reduce((sum, r) => sum + (r.total_new || 0), 0);
-        dupsEl.textContent = `${totalHariIni} Artikel`;
-
-        durationEl.textContent = latest.duration_sec > 0 ? `${latest.duration_sec.toFixed(1)}s` : '-';
-      } catch (err) {
-        console.warn('Failed to load today run:', err);
-      }
-    }
-
-    async function loadRunsHistory() {
-      try {
-        const res = await fetch('/api/runs');
-        if (!res.ok) return;
-        const runs = await res.json();
-        allRunsList = Array.isArray(runs) ? runs : [];
-        renderRunsTimeline(allRunsList);
-        updateSessionFilterOptions();
-        loadRunDays();
-      } catch (err) {
-        console.warn('Failed to load runs history:', err);
-      }
-    }
-
-    async function loadRunDays() {
-      try {
-        const res = await fetch('/api/runs/days');
-        if (!res.ok) return;
-        const days = await res.json();
-        const select = document.getElementById('export-day-select');
-        if (!select || !Array.isArray(days)) return;
-
-        const currentVal = selectedDayFilter || select.value || '';
-        select.innerHTML = '<option value="">Semua Tanggal (All Days)</option>' + days.map(d => {
-          const isSel = d.date === currentVal ? 'selected' : '';
-          return `<option value="${escapeHTML(d.date)}" ${isSel}>${escapeHTML(d.display)} (${d.runs_count} run, ${d.total_items} art)</option>`;
-        }).join('');
-      } catch (e) {
-        console.warn('Failed to load run days:', e);
-      }
-    }
-
-    function handleDaySelectChange(val) {
-      selectedDayFilter = val || '';
-      // Reset specific run filter so articles show all runs for the selected date
-      activeRunFilter = 'all';
-      currentSessionFilter = 'all';
-      renderRunsTimeline(allRunsList);
-      loadArticles();
-    }
-
-    function handleExportByDay() {
-      const select = document.getElementById('export-day-select');
-      const dayVal = select ? select.value : '';
-      if (!dayVal) {
-        alert('Silakan pilih tanggal terlebih dahulu untuk export.');
-        return;
-      }
-      const exportURL = `/api/download?day=${encodeURIComponent(dayVal)}`;
-      window.location.href = exportURL;
-    }
-
-
-    function renderRunsTimeline(runs) {
-      const container = document.getElementById('runs-timeline-container');
-      const list = Array.isArray(runs) ? runs : [];
-
-      // Filter runs by selected calendar date if active
-      const filteredRuns = selectedDayFilter
-        ? list.filter(r => getRunLocalDate(r.started_at) === selectedDayFilter)
-        : list;
-
-      if (!filteredRuns || filteredRuns.length === 0) {
-        const emptyMsg = selectedDayFilter
-          ? `Tidak ada riwayat run pada tanggal yang dipilih (${escapeHTML(selectedDayFilter)}).`
-          : 'Belum ada riwayat Crawling Run tercatat.';
-        container.innerHTML = `
-          <div class="p-6 text-center text-slate-400 italic bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs">
-            ${emptyMsg}
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = filteredRuns.map(r => {
-        const isSelected = activeRunFilter === r.id || activeRunFilter === r.display_name;
-        const startedText = formatScrapedAt(r.started_at);
-        const finishedText = r.finished_at ? formatScrapedAt(r.finished_at) : 'Still running...';
-        const dur = (r.duration > 0 ? r.duration : (r.duration_sec > 0 ? r.duration_sec : 0));
-        const durText = dur > 0 ? `${dur.toFixed(1)}s` : '-';
-
-        let statusBadge = 'bg-slate-100 text-slate-700';
-        if (r.status === 'COMPLETED' || r.status === 'SUCCESS') statusBadge = 'bg-emerald-100 text-emerald-800 border-emerald-200';
-        else if (r.status === 'PARTIAL_SUCCESS' || r.status === 'PARTIAL') statusBadge = 'bg-amber-100 text-amber-800 border-amber-200';
-        else if (r.status === 'RUNNING') statusBadge = 'bg-blue-100 text-blue-800 border-blue-200 animate-pulse';
-        else if (r.status === 'FAILED') statusBadge = 'bg-rose-100 text-rose-800 border-rose-200';
-
-        let triggerBadge = r.trigger === 'cron' ? '<span class="px-2 py-0.5 text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200 rounded">CRON</span>' : '<span class="px-2 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-600 rounded">Manual</span>';
-
-        const srcName = r.trusted_source || r.source || 'Halodoc';
-        const totalSuccess = (typeof r.total_success === 'number' ? r.total_success : (r.saved_articles || 0));
-        const totalNew = (typeof r.total_new === 'number' ? r.total_new : (r.saved_articles || 0));
-        const totalDup = (typeof r.total_duplicate === 'number' ? r.total_duplicate : (r.duplicate_articles || 0));
-
-        // Per-source statistics badges if available
-        let sourceStatsHTML = '';
-        if (r.source_stats && Object.keys(r.source_stats).length > 0) {
-          const badges = Object.entries(r.source_stats).map(([sName, st]) => {
-            const isOk = st.status === 'SUCCESS' || st.success > 0;
-            const badgeColor = isOk ? 'bg-slate-50 text-slate-700 border-slate-200' : 'bg-rose-50 text-rose-700 border-rose-200';
-            return `
-              <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono border ${badgeColor}">
-                <strong class="mr-1">${escapeHTML(sName)}:</strong> ${st.success} ok, ${st.failed} fail (${st.new} new)
-              </span>
-            `;
-          }).join('');
-          sourceStatsHTML = `<div class="flex items-center space-x-2 flex-wrap gap-y-1 pt-1">${badges}</div>`;
-        }
-
-        let errorHTML = '';
-        if (r.error_message) {
-          errorHTML = `
-            <div class="mt-1 text-xs text-rose-600 font-mono flex items-center">
-              <i data-lucide="alert-circle" class="w-3.5 h-3.5 mr-1 text-rose-500 flex-shrink-0"></i>
-              <span>${escapeHTML(r.error_message)}</span>
-            </div>
-          `;
-        }
-
-        return `
-          <div class="p-4 rounded-xl border transition ${isSelected ? 'border-emerald-500 bg-emerald-50/20 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'} flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="space-y-1.5 flex-1">
-              <div class="flex items-center space-x-2 flex-wrap gap-y-1">
-                <span class="font-bold text-sm text-slate-900">${escapeHTML(r.display_name)}</span>
-                <span class="font-mono text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">${escapeHTML(r.id)}</span>
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${statusBadge}">${escapeHTML(r.status)}</span>
-                <span class="px-2 py-0.5 text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200 rounded">${escapeHTML(srcName)}</span>
-                ${triggerBadge}
-              </div>
-              <div class="flex items-center space-x-4 text-xs text-slate-500 font-mono flex-wrap gap-y-1">
-                <span>Started: <strong class="text-slate-700">${startedText}</strong></span>
-                <span>•</span>
-                <span>Finished: <strong class="text-slate-700">${finishedText}</strong></span>
-                <span>•</span>
-                <span>Duration: <strong class="text-slate-700">${durText}</strong></span>
-              </div>
-              ${sourceStatsHTML}
-              ${errorHTML}
-            </div>
-
-            <!-- Stats & Action -->
-            <div class="flex items-center space-x-3 justify-between md:justify-end border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 flex-wrap gap-y-2">
-              <div class="text-right text-xs mr-1">
-                <div class="font-bold text-slate-800">${totalSuccess} Articles</div>
-                <div class="text-[11px] text-slate-400">${totalNew} new, ${totalDup} dup</div>
-              </div>
-              
-              <!-- Export Per Run -->
-              <a
-                href="/api/download?run_id=${encodeURIComponent(r.id)}"
-                download="articles_${escapeHTML(r.display_name).replace(/ /g, '_')}.json"
-                class="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg shadow-sm transition"
-                title="Download JSON khusus artikel Run ini"
-              >
-                <i data-lucide="download" class="w-3.5 h-3.5 mr-1 text-slate-500"></i> Export JSON
-              </a>
-
-              <button
-                type="button"
-                onclick="selectRunFilter('${escapeJS(r.id)}', '${escapeJS(r.display_name)}')"
-                class="px-3 py-1.5 text-xs font-semibold rounded-lg transition ${isSelected ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'}"
-              >
-                ${isSelected ? 'Sedang Ditampilkan' : 'Lihat Artikel'}
-              </button>
-
-              <!-- Delete Single Run -->
-              <button
-                type="button"
-                id="btn-del-run-${escapeHTML(r.id)}"
-                onclick="confirmDeleteRun('${escapeJS(r.id)}', '${escapeJS(r.display_name)}')"
-                class="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition"
-                title="Hapus Run ini dan artikel terkaitnya"
-              >
-                <i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1 text-rose-600"></i> Delete
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-      lucide.createIcons();
-    }
-
-
-    function selectRunFilter(runId, runDisplayName) {
-      activeRunFilter = runId || runDisplayName || 'all';
-      currentSessionFilter = activeRunFilter;
-      const select = document.getElementById('session-filter');
-      if (select) {
-        select.value = currentSessionFilter;
-      }
-      renderRunsTimeline(allRunsList);
-      loadArticles();
-    }
-
-    let currentSchedulerHour = 1;
-    let currentSchedulerMinute = 0;
-
-    async function loadSchedulerStatus() {
-      try {
-        const res = await fetch('/api/scheduler/status');
-        if (!res.ok) return;
-        const st = await res.json();
-        const schedEl = document.getElementById('scheduler-badge-text');
-        if (schedEl && st.daily_schedule) {
-          schedEl.textContent = `${st.daily_schedule} (Active)`;
-        }
-        if (typeof st.daily_at_hour === 'number' && typeof st.daily_at_minute === 'number') {
-          currentSchedulerHour = st.daily_at_hour;
-          currentSchedulerMinute = st.daily_at_minute;
-          const timeInput = document.getElementById('scheduler-time-input');
-          if (timeInput) {
-            const h = String(currentSchedulerHour).padStart(2, '0');
-            const m = String(currentSchedulerMinute).padStart(2, '0');
-            timeInput.value = `${h}:${m}`;
-          }
-        }
-      } catch (err) {
-        console.warn('Failed to load scheduler status:', err);
-      }
-    }
-
-    function openEditScheduleModal() {
-      const modal = document.getElementById('edit-schedule-modal');
-      const timeInput = document.getElementById('scheduler-time-input');
-      const errBox = document.getElementById('scheduler-edit-error');
-      if (errBox) {
-        errBox.textContent = '';
-        errBox.classList.add('hidden');
-      }
-      if (timeInput) {
-        const h = String(currentSchedulerHour).padStart(2, '0');
-        const m = String(currentSchedulerMinute).padStart(2, '0');
-        timeInput.value = `${h}:${m}`;
-      }
-      if (modal) {
-        modal.classList.remove('hidden');
-        if (timeInput) timeInput.focus();
-      }
-      lucide.createIcons();
-    }
-
-    function closeEditScheduleModal() {
-      const modal = document.getElementById('edit-schedule-modal');
-      if (modal) {
-        modal.classList.add('hidden');
-      }
-    }
-
-    async function saveScheduleConfig(event) {
-      if (event) event.preventDefault();
-      const timeInput = document.getElementById('scheduler-time-input');
-      const errBox = document.getElementById('scheduler-edit-error');
-      const btn = document.getElementById('btn-save-schedule');
-      if (!timeInput) return;
-
-      const timeVal = timeInput.value.trim();
-      if (!timeVal || !timeVal.includes(':')) {
-        if (errBox) {
-          errBox.textContent = 'Format waktu harus valid (HH:mm). Contoh: 08:30';
-          errBox.classList.remove('hidden');
-        }
-        return;
-      }
-
-      const originalHTML = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 mr-1.5 animate-spin"></i> Menyimpan...';
-      lucide.createIcons();
-
-      try {
-        const res = await fetch('/api/scheduler/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ time: timeVal })
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Gagal menyimpan waktu scheduler');
-        }
-
-        closeEditScheduleModal();
-        showToast(data.message || `Waktu Daily Scheduler berhasil diubah ke ${timeVal} WIB!`, 'success');
-        await loadSchedulerStatus();
-      } catch (err) {
-        if (errBox) {
-          errBox.textContent = err.message || 'Gagal menyimpan waktu scheduler';
-          errBox.classList.remove('hidden');
-        } else {
-          showToast(`Error: ${err.message}`, 'error');
-        }
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalHTML;
-        lucide.createIcons();
-      }
-    }
-
-    async function triggerScheduledCrawlNow() {
-      const btn = document.getElementById('btn-trigger-cron');
-      btn.disabled = true;
-      btn.textContent = 'Triggering...';
-
-      try {
-        const res = await fetch('/api/scheduler/trigger', { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) {
-          alert(data.message || 'Scheduler run skipped (mungkin job sedang berjalan).');
-        } else {
-          showToast('CRON scheduler run berhasil dipicu!');
-          await fetchStatus();
-          await loadTodayRun();
-          await loadRunsHistory();
-        }
-      } catch (err) {
-        alert('Gagal memicu scheduler: ' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Run Now';
-      }
-    }
-
-    function showToast(msg) {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const t = document.createElement('div');
-      t.className = 'p-3 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-lg border border-slate-800 pointer-events-auto transition-all duration-300';
-      t.textContent = msg;
-      container.appendChild(t);
-      setTimeout(() => {
-        t.style.opacity = '0';
-        setTimeout(() => t.remove(), 300);
-      }, 3500);
-    }
-
-    function toggleAddSourceForm() {
-      const container = document.getElementById('add-source-container');
-      container.classList.toggle('hidden');
-      if (!container.classList.contains('hidden')) {
-        document.getElementById('new-source-url').focus();
-      }
-    }
-
-    async function loadSources() {
-      try {
-        const res = await fetch('/api/sources');
-        if (!res.ok) return;
-        const sources = await res.json();
-        activeSourcesList = sources || [];
-        renderSourcesTable(activeSourcesList);
-        updateSourceDropdown(activeSourcesList);
-
-        const countBadge = document.getElementById('header-sources-count');
-        if (countBadge) {
-          countBadge.innerHTML = `<i data-lucide="shield-check" class="w-3.5 h-3.5 mr-1 text-emerald-600"></i> ${activeSourcesList.length} Active Sources`;
-        }
-        lucide.createIcons();
-      } catch (err) {
-        console.warn('Failed to load sources:', err);
-      }
-    }
-
-    function renderSourcesTable(sources) {
-      const tbody = document.getElementById('sources-table-body');
-      if (!sources || sources.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="4" class="py-4 text-center text-slate-400 italic">
-              Tidak ada sumber aktif. Silakan tambahkan URL sumber terpercaya.
-            </td>
-          </tr>
-        `;
-        return;
-      }
-
-      tbody.innerHTML = sources.map(s => {
-        const safeURL = escapeHTML(s.url);
-        const name = escapeHTML(s.name || s.hostname || 'Trusted Source');
-        const host = escapeHTML(s.hostname || '');
-
-        return `
-          <tr class="hover:bg-slate-50 transition">
-            <td class="py-3 px-3 font-semibold text-slate-800">
-              <div class="flex items-center">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 mr-2 flex-shrink-0"></span>
-                <span>${name}</span>
-              </div>
-            </td>
-            <td class="py-3 px-3 font-mono text-[11px] text-slate-600 break-all">
-              <a href="${safeURL}" target="_blank" rel="noopener noreferrer" class="hover:text-emerald-600 hover:underline flex items-center">
-                ${safeURL}
-                <i data-lucide="external-link" class="w-3 h-3 ml-1 text-slate-400"></i>
-              </a>
-            </td>
-            <td class="py-3 px-3 text-center">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                Active
-              </span>
-            </td>
-            <td class="py-3 px-3 text-right">
-              <button
-                type="button"
-                onclick="handleDeleteSource('${escapeJS(s.url)}')"
-                class="inline-flex items-center px-2.5 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition"
-                title="Hapus URL sumber ini dari daftar aktif"
-              >
-                <i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1 text-rose-500"></i>
-                Delete
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function updateSourceDropdown(sources) {
-      const select = document.getElementById('source-select');
-      const currentSelected = select.value;
-
-      let optionsHTML = `<option value="all">Semua Sumber Aktif (${sources.length} URL Terdaftar)</option>`;
-      sources.forEach(s => {
-        const safeURL = escapeHTML(s.url);
-        const name = escapeHTML(s.name || s.hostname);
-        optionsHTML += `<option value="${safeURL}">${name} (${safeURL})</option>`;
-      });
-
-      select.innerHTML = optionsHTML;
-      if (currentSelected && select.querySelector(`option[value="${currentSelected}"]`)) {
-        select.value = currentSelected;
-      }
-    }
-
-    async function handleAddSource(event) {
-      event.preventDefault();
-      const input = document.getElementById('new-source-url');
-      const rawURL = input.value.trim();
-      const errorBanner = document.getElementById('source-error-banner');
-      const errorText = document.getElementById('source-error-text');
-
-      errorBanner.classList.add('hidden');
-
-      // Strict URL validation
-      if (!rawURL.startsWith('http://') && !rawURL.startsWith('https://')) {
-        errorText.textContent = 'URL tidak valid. URL harus lengkap dan diawali dengan http:// atau https:// (contoh: https://www.halodoc.com/artikel)';
-        errorBanner.classList.remove('hidden');
-        return;
-      }
-
-      try {
-        const res = await fetch('/api/sources', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: rawURL })
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          errorText.textContent = data.error || 'Gagal menambahkan sumber.';
-          errorBanner.classList.remove('hidden');
-          return;
-        }
-
-        input.value = '';
-        toggleAddSourceForm();
-        await loadSources();
-      } catch (err) {
-        errorText.textContent = err.message || 'Koneksi ke server gagal.';
-        errorBanner.classList.remove('hidden');
-      }
-    }
-
-    async function handleDeleteSource(urlToDelete) {
-      if (!confirm(`Hapus sumber terpercaya ini?\n\n${urlToDelete}\n\nCrawler tidak akan lagi membuka atau meng-crawl URL ini.`)) {
-        return;
-      }
-
-      try {
-        const res = await fetch(`/api/sources?url=${encodeURIComponent(urlToDelete)}`, {
-          method: 'DELETE'
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          alert(data.error || 'Gagal menghapus sumber.');
-          return;
-        }
-        await loadSources();
-      } catch (err) {
-        alert(err.message || 'Gagal menghubungi server.');
-      }
-    }
-
-    async function fetchStatus() {
-      try {
-        const res = await fetch('/api/crawl/status');
-        if (!res.ok) return;
-        const data = await res.json();
-        updateUIWithStatus(data);
-      } catch (err) {
-        console.warn('Status poll error:', err);
-      }
-    }
-
-    async function handleStartCrawl(event) {
-      event.preventDefault();
-
-      const topic = 'All Topics';
-      const source = document.getElementById('source-select').value;
-      const limit = parseInt(document.getElementById('limit-input').value, 10) || 20;
-
-      // Update UI to Running
-      setCrawlingState(true);
-      updateStatusBadge('Running');
-      document.getElementById('error-banner').classList.add('hidden');
-      document.getElementById('activity-detail').textContent = `Initiating crawl across selected trusted sources (all topics)...`;
-
-      try {
-        const res = await fetch('/api/crawl', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic, source, limit })
-        });
-
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(errText || 'Failed to start crawl');
-        }
-
-        const data = await res.json();
-        updateUIWithStatus(data);
-
-        // Start polling
-        if (pollInterval) clearInterval(pollInterval);
-        pollInterval = setInterval(pollCrawlProgress, 800);
-      } catch (err) {
-        showError(err.message);
-        setCrawlingState(false);
-        updateStatusBadge('Failed');
-      }
-    }
-
-    async function pollCrawlProgress() {
-      try {
-        const res = await fetch('/api/crawl/status');
-        if (!res.ok) return;
-        const data = await res.json();
-        updateUIWithStatus(data);
-
-        // Check if finished
-        if (data.status === 'Completed' || data.status === 'Failed') {
-          clearInterval(pollInterval);
-          pollInterval = null;
-          setCrawlingState(false);
-          await loadArticles();
-          await loadTodayRun();
-          await loadRunsHistory();
-
-          if (data.status === 'Failed' && data.error_message) {
-            showError(data.error_message);
-          }
-        }
-      } catch (err) {
-        console.warn('Polling error:', err);
-      }
-    }
-
-    async function handleStopCrawl() {
-      try {
-        await fetch('/api/crawl/stop', { method: 'POST' });
-        setCrawlingState(false);
-        updateStatusBadge('Waiting');
-        document.getElementById('activity-detail').textContent = 'Crawl stopped by user.';
-      } catch (err) {
-        console.error('Failed to stop crawl:', err);
-      }
-    }
-
-    function setCrawlingState(crawling) {
-      isCrawling = crawling;
-      const btnStart = document.getElementById('btn-start');
-      const btnStartLabel = document.getElementById('btn-start-label');
-      const btnStop = document.getElementById('btn-stop');
-
-      if (crawling) {
-        btnStart.disabled = true;
-        btnStart.classList.add('opacity-75', 'cursor-not-allowed');
-        btnStartLabel.textContent = 'Crawling...';
-        btnStop.classList.remove('hidden');
-        btnStop.classList.add('flex');
-      } else {
-        btnStart.disabled = false;
-        btnStart.classList.remove('opacity-75', 'cursor-not-allowed');
-        btnStartLabel.textContent = 'Start Crawl';
-        btnStop.classList.add('hidden');
-        btnStop.classList.remove('flex');
-      }
-    }
-
-    function updateStatusBadge(status) {
-      const badge = document.getElementById('status-badge');
-      let colorClass = 'bg-slate-100 text-slate-700';
-      let dotColor = 'bg-slate-400';
-
-      if (status === 'Running') {
-        colorClass = 'bg-blue-100 text-blue-800 animate-pulse';
-        dotColor = 'bg-blue-500';
-      } else if (status === 'Completed') {
-        colorClass = 'bg-emerald-100 text-emerald-800';
-        dotColor = 'bg-emerald-500';
-      } else if (status === 'Failed') {
-        colorClass = 'bg-rose-100 text-rose-800';
-        dotColor = 'bg-rose-500';
-      } else if (status === 'Waiting') {
-        colorClass = 'bg-amber-100 text-amber-800';
-        dotColor = 'bg-amber-500';
-      }
-
-      badge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${colorClass}`;
-      badge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor} mr-2"></span>${status}`;
-    }
-
-    function updateUIWithStatus(data) {
-      if (!data) return;
-
-      // Status Badge
-      updateStatusBadge(data.status);
-
-      // Counts & Percentage
-      const collected = data.collected || 0;
-      const total = data.total || data.limit || 20;
-      const pct = data.percentage || (total > 0 ? Math.min(100, Math.round((collected / total) * 100)) : 0);
-
-      document.getElementById('count-label').textContent = `${collected} / ${total}`;
-      document.getElementById('pct-label').textContent = `${pct}%`;
-      document.getElementById('progress-bar').style.width = `${pct}%`;
-
-      // Live Telemetry
-      if (data.current_source) {
-        document.getElementById('current-source-label').textContent = `Source: ${data.current_source}`;
-      }
-      if (data.current_title) {
-        document.getElementById('current-item-label').textContent = `Current: ${data.current_title}`;
-      }
-
-      if (data.status === 'Running') {
-        document.getElementById('activity-detail').textContent = `Searching and processing: ${data.current_title || 'Acquiring articles...'}`;
-        setCrawlingState(true);
-      } else if (data.status === 'Completed') {
-        document.getElementById('activity-detail').textContent = `Successfully collected ${collected} clean articles to articles.json.`;
-        setCrawlingState(false);
-      } else if (data.status === 'Failed') {
-        document.getElementById('activity-detail').textContent = data.error_message || 'Crawl halted or failed.';
-        setCrawlingState(false);
-      }
-
-      // Render Articles incrementally without losing previous crawl data
-      if (data.articles && data.articles.length > 0) {
-        const existingMap = new Map();
-        allArticles.forEach(a => existingMap.set(getArticleId(a), a));
-        data.articles.forEach(a => existingMap.set(getArticleId(a), a));
-        allArticles = Array.from(existingMap.values());
-        renderArticles(allArticles);
-        updateSessionFilterOptions();
-      }
-    }
-
-    async function loadArticles() {
-      try {
-        const queryParams = new URLSearchParams();
-        if (currentSort) queryParams.set('sort', currentSort);
-        if (currentSessionFilter && currentSessionFilter !== 'all') {
-          queryParams.set('run_id', currentSessionFilter);
-        } else if (selectedDayFilter) {
-          queryParams.set('day', selectedDayFilter);
-        }
-
-        // Keep download articles.json button synchronized with current date/session filter
-        const dlBtn = document.getElementById('download-btn');
-        if (dlBtn) {
-          if (currentSessionFilter && currentSessionFilter !== 'all') {
-            dlBtn.href = `/api/download?run_id=${encodeURIComponent(currentSessionFilter)}`;
-            dlBtn.setAttribute('download', `articles_${currentSessionFilter.replace(/\s+/g, '_')}.json`);
-          } else if (selectedDayFilter) {
-            dlBtn.href = `/api/download?day=${encodeURIComponent(selectedDayFilter)}`;
-            dlBtn.setAttribute('download', `articles_${selectedDayFilter}.json`);
-          } else {
-            dlBtn.href = '/api/download';
-            dlBtn.setAttribute('download', 'articles.json');
-          }
-        }
-
-        const res = await fetch(`/api/articles?${queryParams.toString()}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          allArticles = data;
-          renderArticles(allArticles);
-          updateSessionFilterOptions();
-        }
-      } catch (err) {
-        console.warn('loadArticles error:', err);
-      }
-    }
-
-    async function updateSessionFilterOptions() {
-      try {
-        const url = selectedDayFilter ? `/api/crawl/sessions?day=${encodeURIComponent(selectedDayFilter)}` : '/api/crawl/sessions';
-        const res = await fetch(url);
-        if (!res.ok) return;
-        let sessions = await res.json();
-        const select = document.getElementById('session-filter');
-        if (!select || !Array.isArray(sessions)) return;
-
-        // If a specific calendar date is selected, scope the sessions dropdown to runs from that date
-        if (selectedDayFilter) {
-          const runsOnDay = allRunsList.filter(r => getRunLocalDate(r.started_at) === selectedDayFilter);
-          const validNames = new Set(runsOnDay.map(r => r.display_name));
-          const validIDs = new Set(runsOnDay.map(r => r.id));
-          const filteredSessions = sessions.filter(s => {
-            if (s.name === 'All Crawls') return true;
-            return validNames.has(s.name) || validIDs.has(s.name);
-          });
-          sessions = filteredSessions;
-        }
-
-        const currentVal = currentSessionFilter || 'all';
-        select.innerHTML = sessions.map(s => {
-          let label = s.name;
-          if (s.name === 'All Crawls') {
-            label = selectedDayFilter ? 'All Runs on Date' : 'All Crawls';
-          }
-          const val = s.name === 'All Crawls' ? 'all' : s.name;
-          const selected = val === currentVal ? 'selected' : '';
-          return `<option value="${escapeHTML(val)}" ${selected}>${escapeHTML(label)} (${s.count})</option>`;
-        }).join('');
-      } catch (e) {
-        console.warn('Failed to update sessions:', e);
-      }
-    }
-
-    function handleSessionFilterChange(val) {
-      currentSessionFilter = val || 'all';
-      activeRunFilter = currentSessionFilter;
-      renderRunsTimeline(allRunsList);
-      loadArticles();
-    }
-
-    function setupModalListeners() {
-      const detailModal = document.getElementById('article-detail-modal');
-      if (detailModal) {
-        detailModal.addEventListener('click', (e) => {
-          if (e.target === detailModal) closeDetailModal();
-        });
-      }
-      const delModal = document.getElementById('delete-confirm-modal');
-      if (delModal) {
-        delModal.addEventListener('click', (e) => {
-          if (e.target === delModal) closeDeleteConfirmModal();
-        });
-      }
-      const delRunModal = document.getElementById('delete-run-confirm-modal');
-      if (delRunModal) {
-        delRunModal.addEventListener('click', (e) => {
-          if (e.target === delRunModal) closeDeleteRunConfirmModal();
-        });
-      }
-      const editSchedModal = document.getElementById('edit-schedule-modal');
-      if (editSchedModal) {
-        editSchedModal.addEventListener('click', (e) => {
-          if (e.target === editSchedModal) closeEditScheduleModal();
-        });
-      }
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          closeDetailModal();
-          closeDeleteConfirmModal();
-          closeDeleteRunConfirmModal();
-          closeEditScheduleModal();
-        }
-      });
-    }
-
-    function formatScrapedAt(isoStr) {
-      if (!isoStr || typeof isoStr !== 'string' || isoStr.trim() === '') {
-        return 'Not available';
-      }
-      try {
-        const d = new Date(isoStr);
-        if (isNaN(d.getTime())) return 'Not available';
-        const options = {
-          timeZone: 'Asia/Jakarta',
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false
-        };
-        const formatted = new Intl.DateTimeFormat('id-ID', options).format(d);
-        return `${formatted.replace(/\./g, ':')} WIB`;
-      } catch (e) {
-        return 'Not available';
-      }
-    }
-
-    function getArticleId(art) {
-      if (art && art.id && String(art.id).trim() !== '') return String(art.id).trim();
-      const str = ((art && art.title) || '') + '|' + ((art && art.source_url) || '');
-      let hash = 0;
-      for (let i = 0; i < str.length; i++) {
-        hash = ((hash << 5) - hash) + str.charCodeAt(i);
-        hash |= 0;
-      }
-      return 'art_' + Math.abs(hash).toString(16).padStart(8, '0');
-    }
-
-    function sortArticlesClient(list, order) {
-      const sorted = [...list];
-      if (order === 'oldest') {
-        sorted.sort((a, b) => {
-          if (!a.scraped_at && !b.scraped_at) return (a.title || '').localeCompare(b.title || '');
-          if (!a.scraped_at) return 1;
-          if (!b.scraped_at) return -1;
-          return new Date(a.scraped_at) - new Date(b.scraped_at);
-        });
-      } else {
-        // default newest
-        sorted.sort((a, b) => {
-          if (!a.scraped_at && !b.scraped_at) return (a.title || '').localeCompare(b.title || '');
-          if (!a.scraped_at) return 1;
-          if (!b.scraped_at) return -1;
-          return new Date(b.scraped_at) - new Date(a.scraped_at);
-        });
-      }
-      return sorted;
-    }
-
-    function changeSort(order) {
-      currentSort = order || 'newest';
-      renderArticles(allArticles);
-    }
-
-    function renderArticles(articles) {
-      const grid = document.getElementById('articles-grid');
-      const emptyState = document.getElementById('empty-state');
-      const countBadge = document.getElementById('results-count-badge');
-
-      if (!articles || articles.length === 0) {
-        countBadge.textContent = '0 Articles';
-        grid.innerHTML = '';
-        emptyState.classList.remove('hidden');
-        return;
-      }
-
-      countBadge.textContent = `${articles.length} Articles`;
-      emptyState.classList.add('hidden');
-
-      const sorted = sortArticlesClient(articles, currentSort);
-
-      grid.innerHTML = sorted.map(art => {
-        const artId = getArticleId(art);
-        const title = escapeHTML(art.title || 'Untitled Article');
-        const category = escapeHTML(art.category || 'General Health');
-        const hasImage = art.image && art.image !== '-' && art.image.trim() !== '';
-        const scrapedAtText = formatScrapedAt(art.scraped_at);
-        const hasSourceURL = Boolean(art.source_url && art.source_url.trim() !== '');
-
-        let catColor = 'bg-blue-50 text-blue-700 border-blue-200';
-        if (category.toLowerCase().includes('cancer') || category.toLowerCase().includes('kanker')) catColor = 'bg-purple-50 text-purple-700 border-purple-200';
-        else if (category.toLowerCase().includes('diabetes')) catColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        else if (category.toLowerCase().includes('vaccin') || category.toLowerCase().includes('imun')) catColor = 'bg-teal-50 text-teal-700 border-teal-200';
-        else if (category.toLowerCase().includes('heart') || category.toLowerCase().includes('jantung')) catColor = 'bg-rose-50 text-rose-700 border-rose-200';
-        else if (category.toLowerCase().includes('infect') || category.toLowerCase().includes('kulit')) catColor = 'bg-amber-50 text-amber-700 border-amber-200';
-        else if (category.toLowerCase().includes('herbal') || category.toLowerCase().includes('tanaman')) catColor = 'bg-lime-50 text-lime-700 border-lime-200';
-
-        // Paragraphs preview
-        let descPreview = '';
-        if (Array.isArray(art.description) && art.description.length > 0) {
-          descPreview = art.description[0];
-        } else if (typeof art.description === 'string') {
-          descPreview = art.description.split('\n\n')[0] || art.description;
-        }
-        if (!descPreview || descPreview.trim() === '') descPreview = 'No content preview available.';
-
-        // Image block
-        let imageBlock = '';
-        if (hasImage) {
-          imageBlock = `
-            <img
-              src="${escapeHTML(art.image)}"
-              alt="${title}"
-              loading="lazy"
-              onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'w-full h-full flex flex-col items-center justify-center bg-slate-100 text-slate-400 font-mono text-xs\\'><i data-lucide=\\'image-off\\' class=\\'w-6 h-6 mb-1 text-slate-300\\'></i> Image: -</div>'; lucide.createIcons();"
-              class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-            />
-          `;
-        } else {
-          imageBlock = `
-            <div class="w-full h-full flex flex-col items-center justify-center bg-slate-100 text-slate-400">
-              <i data-lucide="image-off" class="w-7 h-7 mb-1 text-slate-300"></i>
-              <span class="font-mono text-xs text-slate-400 font-semibold">Image: -</span>
-            </div>
-          `;
-        }
-
-        return `
-          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col group relative">
-            <!-- Article Image / Placeholder -->
-            <div class="h-44 w-full bg-slate-100 relative overflow-hidden border-b border-slate-100 flex items-center justify-center cursor-pointer" onclick="openDetailModal('${escapeJS(artId)}')">
-              ${imageBlock}
-              <div class="absolute top-3 left-3">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${catColor} border backdrop-blur-sm bg-white/90 shadow-sm">
-                  ${category}
-                </span>
-              </div>
-              <div class="absolute top-3 right-3 flex items-center space-x-1">
-                <button
-                  type="button"
-                  onclick="event.stopPropagation(); confirmDeleteArticle('${escapeJS(artId)}', '${escapeJS(art.title || '')}')"
-                  title="Hapus Artikel"
-                  class="p-1.5 rounded-lg bg-white/90 hover:bg-rose-50 text-slate-500 hover:text-rose-600 shadow-sm border border-slate-200/80 transition"
-                >
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- Article Details -->
-            <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
-              <div class="space-y-2">
-                <h4
-                  onclick="openDetailModal('${escapeJS(artId)}')"
-                  class="font-bold text-slate-900 text-sm leading-snug group-hover:text-emerald-700 transition cursor-pointer line-clamp-2"
-                  title="${title}"
-                >
-                  ${title}
-                </h4>
-                <p class="text-xs text-slate-600 leading-relaxed line-clamp-3">
-                  ${escapeHTML(descPreview)}
-                </p>
-              </div>
-
-              <div class="pt-3 border-t border-slate-100 space-y-2">
-                <!-- Timestamp & ID -->
-                <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-                  <span class="flex items-center" title="Waktu Scraping: ${scrapedAtText}">
-                    <i data-lucide="clock" class="w-3 h-3 mr-1 text-emerald-600 flex-shrink-0"></i>
-                    <span class="truncate max-w-[170px]">${scrapedAtText}</span>
-                  </span>
-                  <span class="text-[10px] text-slate-400 uppercase tracking-wider">${escapeHTML(artId.substring(0, 10))}</span>
-                </div>
-
-                <!-- Card Actions -->
-                <div class="flex items-center justify-between pt-1 gap-2">
-                  <button
-                    type="button"
-                    onclick="openDetailModal('${escapeJS(artId)}')"
-                    class="inline-flex items-center px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md transition"
-                  >
-                    <i data-lucide="eye" class="w-3.5 h-3.5 mr-1"></i> Detail
-                  </button>
-
-                  <div class="flex items-center space-x-1.5">
-                    ${hasSourceURL ? `
-                      <a
-                        href="${escapeHTML(art.source_url)}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Buka URL Sumber Asli"
-                        class="p-1.5 text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-md transition"
-                      >
-                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                      </a>
-                    ` : ''}
-                    <button
-                      type="button"
-                      onclick="confirmDeleteArticle('${escapeJS(artId)}', '${escapeJS(art.title || '')}')"
-                      title="Hapus Artikel"
-                      class="p-1.5 text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md transition"
-                    >
-                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      lucide.createIcons();
-    }
-
-    function openDetailModal(articleId) {
-      const art = allArticles.find(a => getArticleId(a) === articleId);
-      if (!art) return;
-
-      currentDetailArticle = art;
-      const modal = document.getElementById('article-detail-modal');
-
-      // Populate Title & ID
-      document.getElementById('detail-modal-title').textContent = art.title || 'Untitled Article';
-      document.getElementById('detail-modal-id').textContent = `ID: ${articleId}`;
-
-      // Populate Category
-      const catEl = document.getElementById('detail-modal-category');
-      catEl.textContent = art.category || 'General Health';
-
-      // Populate Timestamp
-      document.getElementById('detail-modal-scraped-at').textContent = formatScrapedAt(art.scraped_at);
-
-      // Populate Crawl Session
-      const sessionEl = document.getElementById('detail-modal-session');
-      if (sessionEl) {
-        sessionEl.textContent = art.crawl_session || 'Crawl #1';
-      }
-
-      // Populate Source URL
-      const sourceLink = document.getElementById('detail-modal-source-url');
-      const btnSource = document.getElementById('detail-modal-btn-source');
-      if (art.source_url && art.source_url.trim() !== '') {
-        sourceLink.textContent = art.source_url;
-        sourceLink.href = art.source_url;
-        sourceLink.classList.remove('hidden');
-        btnSource.href = art.source_url;
-        btnSource.classList.remove('hidden');
-      } else {
-        sourceLink.textContent = 'Not available';
-        sourceLink.removeAttribute('href');
-        btnSource.classList.add('hidden');
-      }
-
-      // Populate Image
-      const imgContainer = document.getElementById('detail-modal-image-container');
-      const hasImage = art.image && art.image !== '-' && art.image.trim() !== '';
-      imgContainer.innerHTML = `
-        <img
-          id="detail-modal-image"
-          src="${hasImage ? escapeHTML(art.image) : ''}"
-          alt="${escapeHTML(art.title || '')}"
-          class="w-full h-full object-cover ${hasImage ? '' : 'hidden'}"
-          onerror="handleDetailImageError(this)"
-        />
-        <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"></div>
-        <button
-          onclick="closeDetailModal()"
-          aria-label="Tutup detail artikel"
-          class="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/50 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-sm transition z-10"
-        >
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-        <div class="absolute bottom-4 left-6 right-6 flex items-center justify-between text-white flex-wrap gap-2">
-          <span id="detail-modal-category" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600/90 backdrop-blur-sm shadow">${escapeHTML(art.category || 'General Health')}</span>
-          <span id="detail-modal-id" class="font-mono text-xs bg-white/20 backdrop-blur-sm px-2.5 py-1 rounded-md text-slate-200">ID: ${escapeHTML(articleId)}</span>
-        </div>
-      `;
-      if (!hasImage) {
-        const placeholder = document.createElement('div');
-        placeholder.className = 'w-full h-full flex flex-col items-center justify-center bg-slate-800 text-slate-400 p-4 text-center';
-        placeholder.innerHTML = '<i data-lucide="image-off" class="w-8 h-8 mb-2 text-slate-500"></i><span class="font-mono text-xs text-slate-400 font-semibold">Image: -</span>';
-        imgContainer.insertBefore(placeholder, imgContainer.firstChild);
-      }
-
-      // Populate Full Content paragraphs (zero AI summarization/paraphrasing)
-      const contentEl = document.getElementById('detail-modal-content');
-      contentEl.innerHTML = '';
-      let paragraphs = [];
-      if (Array.isArray(art.description)) {
-        paragraphs = art.description;
-      } else if (typeof art.description === 'string') {
-        paragraphs = art.description.split('\n\n');
-      }
-
-      if (paragraphs.length > 0) {
-        paragraphs.forEach(p => {
-          const t = p.trim();
-          if (t) {
-            const pTag = document.createElement('p');
-            pTag.className = 'text-sm text-slate-700 leading-relaxed mb-3';
-            pTag.textContent = t;
-            contentEl.appendChild(pTag);
-          }
-        });
-      } else {
-        contentEl.innerHTML = '<p class="text-sm text-slate-400 italic">Tidak ada konten teks tersedia.</p>';
-      }
-
-      modal.classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function closeDetailModal() {
-      const modal = document.getElementById('article-detail-modal');
-      if (modal) modal.classList.add('hidden');
-      currentDetailArticle = null;
-    }
-
-    function promptDeleteCurrentDetailArticle() {
-      if (currentDetailArticle) {
-        confirmDeleteArticle(getArticleId(currentDetailArticle), currentDetailArticle.title || 'Untitled Article');
-      }
-    }
-
-    function handleDetailImageError(imgEl) {
-      if (!imgEl) return;
-      imgEl.onerror = null;
-      imgEl.style.display = 'none';
-      const container = document.getElementById('detail-modal-image-container');
-      if (container) {
-        const placeholder = document.createElement('div');
-        placeholder.className = 'w-full h-full flex flex-col items-center justify-center bg-slate-800 text-slate-400 p-4 text-center';
-        placeholder.innerHTML = '<i data-lucide="image-off" class="w-8 h-8 mb-2 text-slate-500"></i><span class="font-mono text-xs text-slate-400 font-semibold">Image: -</span>';
-        container.insertBefore(placeholder, container.firstChild);
-        lucide.createIcons();
-      }
-    }
-
-    function confirmDeleteArticle(articleId, articleTitle) {
-      articlePendingDelete = { id: articleId, title: articleTitle };
-      const titleSpan = document.getElementById('delete-confirm-article-title');
-      if (titleSpan) titleSpan.textContent = `"${articleTitle}"`;
-      const modal = document.getElementById('delete-confirm-modal');
-      if (modal) modal.classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function closeDeleteConfirmModal() {
-      const modal = document.getElementById('delete-confirm-modal');
-      if (modal) modal.classList.add('hidden');
-      articlePendingDelete = null;
-    }
-
-    async function executeDeleteArticle() {
-      if (!articlePendingDelete) return;
-
-      const btn = document.getElementById('btn-confirm-delete');
-      const originalHTML = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 mr-1.5 animate-spin"></i> Menghapus...';
-      lucide.createIcons();
-
-      const targetID = articlePendingDelete.id;
-      const targetTitle = articlePendingDelete.title;
-
-      try {
-        const res = await fetch('/api/articles/' + encodeURIComponent(targetID), {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' }
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Server menolak penghapusan');
-        }
-
-        // Remove from local in-memory state
-        allArticles = allArticles.filter(a => getArticleId(a) !== targetID);
-
-        // If detail modal was open for this article, close it
-        if (currentDetailArticle && getArticleId(currentDetailArticle) === targetID) {
-          closeDetailModal();
-        }
-
-        closeDeleteConfirmModal();
-        renderArticles(allArticles);
-        showToast(`Artikel "${targetTitle}" berhasil dihapus.`, 'success');
-      } catch (err) {
-        showToast(`Gagal menghapus artikel: ${err.message || 'Error'}`, 'error');
-        closeDeleteConfirmModal();
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalHTML;
-        lucide.createIcons();
-      }
-    }
-
-    let runPendingDelete = null;
-
-    function confirmDeleteRun(runId, runDisplayName) {
-      runPendingDelete = { id: runId, displayName: runDisplayName };
-      const nameSpan = document.getElementById('delete-confirm-run-name');
-      const idSpan = document.getElementById('delete-confirm-run-id');
-      if (nameSpan) nameSpan.textContent = runDisplayName || runId;
-      if (idSpan) idSpan.textContent = runId;
-      const modal = document.getElementById('delete-run-confirm-modal');
-      if (modal) modal.classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function closeDeleteRunConfirmModal() {
-      const modal = document.getElementById('delete-run-confirm-modal');
-      if (modal) modal.classList.add('hidden');
-      runPendingDelete = null;
-    }
-
-    async function executeDeleteRun() {
-      if (!runPendingDelete) return;
-
-      const btn = document.getElementById('btn-confirm-delete-run');
-      const originalHTML = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 mr-1.5 animate-spin"></i> Menghapus...';
-      lucide.createIcons();
-
-      const targetID = runPendingDelete.id;
-      const targetName = runPendingDelete.displayName;
-
-      try {
-        const res = await fetch('/api/runs/' + encodeURIComponent(targetID), {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' }
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Gagal menghapus run.');
-        }
-
-        closeDeleteRunConfirmModal();
-        showToast(`Run "${targetName}" berhasil dihapus.`, 'success');
-
-        // If currently filtered on this deleted run, reset filter to 'all'
-        if (activeRunFilter === targetID || activeRunFilter === targetName) {
-          activeRunFilter = 'all';
-          currentSessionFilter = 'all';
-          const select = document.getElementById('session-filter');
-          if (select) select.value = 'all';
-        }
-
-        await loadRunsHistory();
-        await loadTodayRun();
-        await loadArticles();
-      } catch (err) {
-        showToast(`Gagal menghapus run: ${err.message || 'Error'}`, 'error');
-        closeDeleteRunConfirmModal();
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalHTML;
-        lucide.createIcons();
-      }
-    }
-
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-
-      const toast = document.createElement('div');
-      const isSuccess = type === 'success';
-      toast.className = `pointer-events-auto flex items-center px-4 py-3 rounded-xl shadow-xl text-xs font-medium transition duration-300 transform translate-y-2 opacity-0 max-w-sm ${
-        isSuccess ? 'bg-slate-900 text-white border border-slate-800' : 'bg-rose-600 text-white border border-rose-700'
-      }`;
-      toast.innerHTML = `
-        <i data-lucide="${isSuccess ? 'check-circle' : 'alert-circle'}" class="w-4 h-4 mr-2 flex-shrink-0 ${isSuccess ? 'text-emerald-400' : 'text-white'}"></i>
-        <span class="truncate">${escapeHTML(message)}</span>
-      `;
-      container.appendChild(toast);
-      lucide.createIcons();
-
-      setTimeout(() => {
-        toast.classList.remove('translate-y-2', 'opacity-0');
-      }, 10);
-
-      setTimeout(() => {
-        toast.classList.add('opacity-0', 'translate-y-2');
-        setTimeout(() => toast.remove(), 300);
-      }, 3500);
-    }
-
-    function filterArticles() {
-      const q = document.getElementById('filter-input').value.toLowerCase().trim();
-      if (!q) {
-        renderArticles(allArticles);
-        return;
-      }
-
-      const filtered = allArticles.filter(a => {
-        const t = (a.title || '').toLowerCase();
-        const c = (a.category || '').toLowerCase();
-        let d = '';
-        if (Array.isArray(a.description)) {
-          d = a.description.join(' ').toLowerCase();
-        } else if (typeof a.description === 'string') {
-          d = a.description.toLowerCase();
-        }
-        return t.includes(q) || d.includes(q) || c.includes(q);
-      });
-
-      renderArticles(filtered);
-    }
-
-    function showError(msg) {
-      const banner = document.getElementById('error-banner');
-      const text = document.getElementById('error-text');
-      text.textContent = msg;
-      banner.classList.remove('hidden');
-    }
-
-    function escapeHTML(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
-
-    function escapeJS(str) {
-      return String(str)
-        .replace(/\\/g, '\\\\')
-        .replace(/'/g, "\\'")
-        .replace(/"/g, '\\"');
-    }
-  </script>
+  <!-- Application Logic -->
+  <script src="js/app.js"></script>
 </body>
 </html>

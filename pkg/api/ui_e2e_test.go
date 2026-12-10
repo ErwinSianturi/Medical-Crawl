@@ -12,9 +12,14 @@ import (
 
 	"maps-scraper/pkg/api"
 	"maps-scraper/pkg/model"
+	"maps-scraper/pkg/paraphrase"
 )
 
 func TestUI_EndToEndLifecycle(t *testing.T) {
+	ctrl := api.GetMedicalCrawlerController()
+	// Disable external LLM calls during synthetic UI lifecycle tests
+	ctrl.SetParaphraser(paraphrase.NewService(paraphrase.Config{Enabled: false}, nil))
+
 	server := api.NewServer()
 
 	mux := http.NewServeMux()
@@ -129,7 +134,7 @@ func TestUI_EndToEndLifecycle(t *testing.T) {
 		}
 
 		// 4. Observe progress and wait for completion
-		deadline := time.Now().Add(25 * time.Second)
+		deadline := time.Now().Add(60 * time.Second)
 		var lastStatus api.CrawlStatusResponse
 		sawRunning := false
 

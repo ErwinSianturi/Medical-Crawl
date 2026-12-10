@@ -148,7 +148,13 @@ func (w *Worker) executeTask(ctx context.Context, task Task) {
 	w.setState(WorkerStateRunning, task.ID, task.URL)
 	w.applyPoliteDelay()
 
-	taskCtx, cancel := context.WithTimeout(ctx, w.timeout)
+	var taskCtx context.Context
+	var cancel context.CancelFunc
+	if w.timeout > 0 {
+		taskCtx, cancel = context.WithTimeout(ctx, w.timeout)
+	} else {
+		taskCtx, cancel = context.WithCancel(ctx)
+	}
 	defer cancel()
 
 	// 1. Fetch

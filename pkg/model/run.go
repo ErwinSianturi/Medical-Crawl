@@ -58,6 +58,7 @@ type CrawlRun struct {
 	TotalFailed        int                   `json:"total_failed"`
 	InvalidArticles    int                   `json:"invalid_articles,omitempty"`
 	SourceStats        map[string]SourceStat `json:"source_stats,omitempty"`
+	ArticleIDs         []string              `json:"article_ids,omitempty"`
 	ErrorMessage       string                `json:"error_message,omitempty"`
 	CreatedAt          time.Time             `json:"created_at"`
 	UpdatedAt          time.Time             `json:"updated_at"`

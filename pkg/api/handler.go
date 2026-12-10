@@ -60,6 +60,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux, webDir string) {
 	mux.HandleFunc("/api/scheduler/trigger", s.handleSchedulerTrigger)
 	mux.HandleFunc("/api/scheduler/config", s.handleSchedulerConfig)
 
+	// Dynamic App & Runtime Configuration
+	mux.HandleFunc("/api/config", s.handleConfig)
+
 	mux.HandleFunc("/api/articles", s.handleArticles)
 	mux.HandleFunc("/api/articles/", s.handleArticles)
 	mux.HandleFunc("/api/download", s.handleDownloadArticles)
@@ -75,10 +78,29 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux, webDir string) {
 	_ = os.MkdirAll("gambar", 0755)
 	mux.HandleFunc("/gambar/", s.handleGambar)
 
-	// Serve Static Frontend Assets
+	// Serve Static Frontend Assets with SPA fallback
 	if webDir != "" {
 		fileServer := http.FileServer(http.Dir(webDir))
-		mux.Handle("/", fileServer)
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				writeJSONError(w, "endpoint not found", http.StatusNotFound)
+				return
+			}
+
+			path := filepath.Join(webDir, filepath.Clean(r.URL.Path))
+			if info, err := os.Stat(path); err == nil && !info.IsDir() {
+				fileServer.ServeHTTP(w, r)
+				return
+			}
+
+			indexPath := filepath.Join(webDir, "index.html")
+			if _, err := os.Stat(indexPath); err == nil {
+				http.ServeFile(w, r, indexPath)
+				return
+			}
+
+			fileServer.ServeHTTP(w, r)
+		})
 	}
 }
 

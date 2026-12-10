@@ -7,16 +7,30 @@ services:
     container_name: medical-crawler
     restart: unless-stopped
     ports:
-      - "${PORT:-8081}:8081"
-    environment:
-      - PORT=8081
-      - TZ=Asia/Jakarta
+      - "${PORT:-8081}:${PORT:-8081}"
+    # The container reads from the mapped .env file directly.
     volumes:
-      - crawler_output:/app/output
-      - crawler_data:/app/data
-      - crawler_images:/app/gambar
+      - ./output:/app/output
+      - ./data:/app/data
+      - ./gambar:/app/gambar
+      - ./web:/app/web
+    env_file:
+      - .env
+    environment:
+      - PARAPHRASE_WORKERS=1
+      - PARAPHRASE_TIMEOUT_SECONDS=0
+      - PARAPHRASE_TEST_LIMIT=0
+      - CRAWLER_TIMEOUT_SECONDS=0
+      - PARAPHRASE_MAX_RETRIES=${PARAPHRASE_MAX_RETRIES:-3}
+      - PARAPHRASE_ENABLED=false
+      - IMAGE_GENERATION_ENABLED=${IMAGE_GENERATION_ENABLED:-true}
+      - IMAGE_GENERATION_API_URL=${IMAGE_GENERATION_API_URL}
+      - IMAGE_GENERATION_API_KEY=${IMAGE_GENERATION_API_KEY}
+      - IMAGE_GENERATION_WORKERS=${IMAGE_GENERATION_WORKERS:-1}
+      - IMAGE_GENERATION_TIMEOUT_SECONDS=${IMAGE_GENERATION_TIMEOUT_SECONDS:-120}
+      - IMAGE_GENERATION_MAX_RETRIES=${IMAGE_GENERATION_MAX_RETRIES:-3}
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8081/api/system/status"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:${PORT:-8081}/api/system/status || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
