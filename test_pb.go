@@ -2,6 +2,7 @@ package main
 import (
     "context"
     "fmt"
+    "os"
     "maps-scraper/pkg/imagegen"
 )
 func main() {
